@@ -107,3 +107,13 @@ nav button i{font-size:19px}
 #nueva{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);max-width:456px;margin:0 auto;z-index:30;display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:20px;background:#fff;color:#2a0b3d;box-shadow:0 10px 34px rgba(0,0,0,.5)}
 #nueva[hidden]{display:none}#nueva div{flex:1;min-width:0;font-size:14px}#nueva span{display:block;font-size:12px;color:#6b4d80}
 #nueva button{font-size:13px;font-weight:700;padding:10px 8px}#nueva .si{background:linear-gradient(90deg,#8b5cf6,#e0569b);color:#fff;border-radius:16px;padding:10px 14px}
+.mons{display:grid;grid-template-columns:1fr;gap:10px}.mons.n2{grid-template-columns:1fr 1fr}
+.mons.n3{display:flex;overflow-x:auto;scrollbar-width:none}.mons.n3 .mon{flex:0 0 44%}
+.varios{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.avisos{display:flex;gap:8px}.avisos .pend{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;padding-left:6px;padding-right:6px}
+nav{grid-template-columns:repeat(6,minmax(0,1fr))}nav button{font-size:10px;min-width:0}
+.tarj{border-radius:18px}.mini.listo{background:#8ff0cf;color:#06382a;font-weight:800}
+.fila .mini{flex:none}
+.anotar .cats button.contarjeta{border-color:#ffd075;background:rgba(255,208,117,.18)}
+form .dos{align-items:end}
+#vista .avisos .pend{font-size:12.5px;letter-spacing:-.2px}
