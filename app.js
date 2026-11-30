@@ -138,8 +138,8 @@ function vInicio() {
   const alertas = cats.filter(([id, v]) => limiteDe(cat(id), v).uso >= 80).length;
   return `<div class="r cab"><h1>Hola, ${esc(D.nombre)}</h1>${barraMes()}</div>
   ${bloqueado ? '<div class="g caja alerta">No se pueden leer o guardar tus datos. No anotes nada todavía y restaura una copia desde Ajustes.</div>' : ''}
-  <div class="g resumen"><div class="m">${ui.mon ? esc(mon(ui.mon).nombre) + ' · ' : ''}Te queda de este mes</div><div class="grande">${plata(ent - sal + tr)}</div>
-    <div class="r"><span class="verde">↑ ${plata(ent)}</span>${tr ? `<span class="m">⇄ ${plata(tr)}</span>` : ''}<span class="rosa">↓ ${plata(sal)}</span></div></div>
+  <div class="sobre"><div class="g resumen"><div class="m">${ui.mon ? esc(mon(ui.mon).nombre) + ' · ' : ''}Te queda de este mes</div><div class="grande">${plata(ent - sal + tr)}</div>
+    <div class="r"><span class="verde">↑ ${plata(ent)}</span>${tr ? `<span class="m">⇄ ${plata(tr)}</span>` : ''}<span class="rosa">↓ ${plata(sal)}</span></div></div>${burbuja()}</div>
   <div class="mons n${Math.min(3, D.monederos.length)}">${D.monederos.map(w => `<button class="g mon ${ui.mon === w.id ? 'sel' : ''}" data-a="filtro" data-v="${esc(w.id)}"><img src="${imagen(w)}" alt=""><span><span class="m">${esc(w.nombre)}</span><b>${plata(saldo(w.id))}</b>${apartado(w.id) ? `<span class="m apart">🐷 ${plata(apartado(w.id))}</span>` : ''}</span></button>`).join('')}</div>
   ${(() => {
     const prox = moverMes(mesDe(hoy()), 1);
@@ -284,6 +284,44 @@ function autoConf() {
     v => { if (!v.persona.trim()) return aviso('Escribe un nombre'); Object.assign(a, {persona: v.persona.trim(), semanal: num(v.semanal), cuota: num(v.cuota), gas: num(v.gas)}); listo('Guardado'); });
 }
 
+/* ---------- vencimientos y avisos de quien te debe ---------- */
+const DIAS_AVISO = 3;
+// fecha exacta cargada para ese resumen o, si no hay, el último día de vencimiento usado
+function vencDe(t, mes) {
+  if (t.fechas && t.fechas[mes]) return t.fechas[mes];
+  if (!t.dia) return '';
+  const [y, m] = mes.split('-').map(Number);
+  return `${mes}-${pad(Math.min(t.dia, new Date(y, m, 0).getDate()))}`;
+}
+const diasHasta = f => Math.round((new Date(f + 'T12:00') - new Date(hoy() + 'T12:00')) / 86400000);
+const cuando = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : n > 1 ? `en ${n} días` : n === -1 ? 'ayer' : `hace ${-n} días`;
+function porVencer() {
+  const deTarjeta = todasCuotas().filter(q => q.c.persona && !cobrada(q)).map(q => ({quien: q.c.persona, detalle: q.c.desc, monto: q.monto, fecha: vencDe(tarjeta(q.c.tarjeta), q.mes), origen: tarjeta(q.c.tarjeta).nombre, accion: 'cobrarcuota', v: `${q.c.id}|${q.k}`}));
+  const sueltas = D.deudas.filter(d => d.tipo === 'medeben' && d.monto > suma(d.pagos)).map(d => ({quien: d.nombre, detalle: 'Anotado en Me deben', monto: d.monto - suma(d.pagos), fecha: d.fecha, origen: 'Deuda', accion: 'saldar', v: d.id}));
+  return [...deTarjeta, ...sueltas].filter(x => x.fecha && diasHasta(x.fecha) <= DIAS_AVISO).sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+function burbuja() {
+  const l = porVencer(), n = new Set(l.map(x => x.quien)).size;
+  return l.length ? `<button class="burbuja" data-a="porvencer" aria-label="Te deben y está por vencer">⏰<b>${n}</b></button>` : '';
+}
+function verPorVencer() {
+  const l = porVencer(), grupos = [...new Set(l.map(x => x.origen + '|' + x.fecha))];
+  abrir('⏰ Te deben', grupos.map(g => {
+    const items = l.filter(x => x.origen + '|' + x.fecha === g), {origen, fecha} = items[0], n = diasHasta(fecha);
+    return `<div class="g caja col porvencer"><div class="alerta">${esc(origen)} ${n < 0 ? 'venció' : 'vence'} el ${fechaCorta(fecha)} · ${cuando(n)}</div>${items.map(x => `<div class="fila"><span class="txt"><span><b>${esc(x.quien)}</b></span><span class="m">${esc(x.detalle)}</span></span><b class="num">${plata(x.monto)}</b><button class="g mini" data-a="${x.accion}" data-v="${esc(x.v)}">Cobrar</button></div>`).join('')}</div>`;
+  }).join('') + `<div class="g caja r"><span>Falta que te paguen</span><b>${plata(suma(l))}</b></div><button class="btn prin" data-a="cerrar">Entendido</button>`);
+}
+function botonVence(t, mes) {
+  const f = vencDe(t, mes);
+  return `<button class="m venc" data-a="vence" data-v="${esc(t.id)}">📅 ${f ? `Vence el ${fechaCorta(f)}${t.fechas && t.fechas[mes] ? '' : ' (estimado)'} ✏️` : 'Poner fecha de vencimiento'}</button>`;
+}
+function editarVence(id) {
+  const t = D.tarjetas.find(t => t.id === id), m = ui.mesT;
+  formulario(`Vencimiento ${esc(t.nombre)}`, campo(`Resumen de ${nombreMes(m).toLowerCase()} vence el`, 'fecha', vencDe(t, m), 'type="date" required') + '<div class="m">Si alguien te debe en esta tarjeta, te aviso 3 días antes</div>',
+    v => { if (!v.fecha) return aviso('Elige la fecha'); t.fechas = {...t.fechas, [m]: v.fecha}; t.dia = +v.fecha.slice(8); listo('Vencimiento guardado'); },
+    vencDe(t, m) ? () => { if (t.fechas) delete t.fechas[m]; t.dia = 0; listo('Vencimiento quitado'); } : null);
+}
+
 /* ---------- tarjetas y cuotas ---------- */
 const COLORES_T = ['#ff8a3d', '#4aa3ff', '#b98cff', '#6fe3c0', '#ff85b0', '#ffd075'];
 const tarjeta = id => D.tarjetas.find(t => t.id === id) || {nombre: 'Tarjeta', color: '#b9a9cf'};
@@ -310,6 +348,7 @@ function vTarjetas() {
     cuerpo = D.tarjetas.map(t => {
       const l = todas.filter(q => q.c.tarjeta === t.id), falta = l.filter(q => !pagada(q));
       return `<div class="g caja col tarj" style="border-left:5px solid ${esc(t.color)}"><div class="r"><b>💳 ${esc(t.nombre)}</b><span>${falta.length ? 'Por pagar <b>' + plata(suma(falta)) + '</b>' : l.length ? '<span class="verde">Pagado ✓</span>' : '<span class="m">Sin cuotas</span>'}</span></div>
+      ${l.length ? botonVence(t, m) : ''}
       ${l.map(q => linea(q, pagada(q), 'pagarcuota', 'Pagar', q.c.persona ? 'de ' + q.c.persona : 'mía')).join('')}
       ${falta.length > 1 ? `<button class="btn prin mini" data-a="pagarresumen" data-v="${esc(t.id)}">Pagar resumen ${plata(suma(falta))}</button>` : ''}</div>`;
     }).join('') || '<div class="g caja m">Agrega tus tarjetas en Ajustes</div>';
@@ -671,6 +710,7 @@ const globales = {
   mest: v => { ui.mesT = moverMes(ui.mesT, +v); pintar(); }, vistat: v => { ui.vistaT = v; pintar(); },
   auto: () => { ui.tab = 'auto'; pintar(); }, automov: autoMov, autoconf: autoConf,
   autoeditar: id => autoMov(D.auto.movs.find(x => x.id === id).tipo, id),
+  porvencer: verPorVencer, vence: editarVence,
   verotros: () => { ui.tab = 'tarjetas'; ui.vistaT = 'persona'; ui.mesT = mesDe(hoy()); pintar(); },
   vertarjetas: v => { ui.tab = 'tarjetas'; ui.mesT = v; pintar(); },
   nombre: () => formulario('Tu nombre', campo('Nombre', 'nombre', D.nombre, 'required maxlength="20"'), v => { if (!v.nombre.trim()) return aviso('Escribe tu nombre'); D.nombre = v.nombre.trim(); listo('Guardado'); }),
