@@ -26,8 +26,10 @@ function inicial() {
       c('hogar','gasto','Hogar','🧺','#7cc4ff'), c('salud','gasto','Salud','💊','#ff9f7a'),
       c('gustos','gasto','Gustos','✨','#e58cff'),
       c('sueldo','ingreso','Sueldo','💼','#8ff0cf'), c('extras','ingreso','Horas extras','⏰','#a99bff'),
-      c('negocio','ingreso','Emprendimiento','🚀','#ff85b0'), c('otros','ingreso','Otros','🪙','#ffd075')
+      c('negocio','ingreso','Emprendimiento','🚀','#ff85b0'), c('otros','ingreso','Otros','🪙','#ffd075'),
+      {...AGUINALDO}
     ],
+    conAguinaldo: true,
     nombre: '', tarjetas: [], compras: [], movimientos: [], metas: [], fijos: [], deudas: [], respaldo: ''
   };
 }
@@ -35,7 +37,16 @@ function inicial() {
 const valido = d => d && d.version === 1 && ['monederos','categorias','movimientos','metas','fijos','deudas'].every(k => Array.isArray(d[k])) && d.monederos.length > 0;
 
 // quien ya usaba la app antes de las tarjetas conserva todo y recibe las suyas
+const AGUINALDO = {id: 'aguinaldo', tipo: 'ingreso', nombre: 'Aguinaldo', emo: '🎁', color: '#7cc4ff', limite: 0, meses: [7, 12]};
+// algunas categorías solo se ofrecen en ciertos meses
+const enTemporada = (c, fecha) => !c.meses || c.meses.includes(+fecha.slice(5, 7));
+
 function completar(d) {
+  if (!d.conAguinaldo) {
+    const ya = d.categorias.find(c => c.tipo === 'ingreso' && c.nombre.trim().toLowerCase() === 'aguinaldo');
+    if (ya) ya.meses = [...AGUINALDO.meses]; else d.categorias.push({...AGUINALDO});
+    d.conAguinaldo = true;
+  }
   if (d.nombre === undefined) d.nombre = 'Russ';
   if (!Array.isArray(d.tarjetas)) d.tarjetas = [['naranja','Naranja','#ff8a3d'],['credicoop','Credicoop','#4aa3ff'],['uala','Ualá','#b98cff'],['cencosud','Cencosud','#6fe3c0']].map(([id, nombre, color]) => ({id, nombre, color}));
   if (!Array.isArray(d.compras)) d.compras = [];
@@ -416,11 +427,12 @@ function anotar(tipo, id) {
     const arriba = $('#hoja .cats') ? $('#hoja .cats').scrollTop : 0;
     abrir(titulo, `<div class="g monto r"><div class="m">Monto</div><div class="grande ${t === 'ingreso' ? 'verde' : t === 'gasto' ? 'rosa' : ''}" id="monto">${plata(x.monto)}</div></div>
     <div class="m">${t === 'ingreso' ? 'Entra en' : t === 'gasto' ? 'Sale de' : 'Desde'}</div>${botones('mon')}
-    ${t === 'transfer' ? `<div class="m">Hacia</div>${botones('destino')}` : `<div class="m">${t === 'ingreso' ? 'De dónde viene' : 'Categoría'}</div><div class="cats">${D.categorias.filter(c => c.tipo === t).map(c => `<button class="g ${x.cat === c.id ? 'sel' : ''}" data-a="elegir" data-v="${esc(c.id)}"><i>${esc(c.emo)}</i>${esc(c.nombre)}</button>`).join('')}<button class="g" data-a="crear"><i>＋</i>Crear</button>${t === 'gasto' && !previo ? '<button class="g contarjeta" data-a="tarjetazo"><i>💳</i>Con tarjeta</button>' : ''}</div>`}
+    ${t === 'transfer' ? `<div class="m">Hacia</div>${botones('destino')}` : `<div class="m">${t === 'ingreso' ? 'De dónde viene' : 'Categoría'}</div><div class="cats">${D.categorias.filter(c => c.tipo === t && (enTemporada(c, x.fecha) || c.id === x.cat)).map(c => `<button class="g ${x.cat === c.id ? 'sel' : ''}" data-a="elegir" data-v="${esc(c.id)}"><i>${esc(c.emo)}</i>${esc(c.nombre)}</button>`).join('')}<button class="g" data-a="crear"><i>＋</i>Crear</button>${t === 'gasto' && !previo ? '<button class="g contarjeta" data-a="tarjetazo"><i>💳</i>Con tarjeta</button>' : ''}</div>`}
     <div class="dos"><input type="date" id="fecha" value="${x.fecha}" aria-label="Fecha"><input id="nota" placeholder="Nota (opcional)" maxlength="60" value="${esc(x.nota)}"></div>
     <div class="g teclas">${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k => `<button data-a="tecla" data-v="${k}">${k}</button>`).join('')}</div>
     <div class="r pie">${previo ? `<button class="g btn rosa" data-a="borrar">Borrar</button>` : ''}<button class="btn prin" data-a="ok">Guardar</button></div>`, acc);
     $('#hoja').classList.add('anotar');
+    $('#fecha').onchange = () => { leer(); const c = D.categorias.find(c => c.id === x.cat); if (c && !enTemporada(c, x.fecha)) x.cat = ''; dibujar(); };
     if ($('#hoja .cats')) $('#hoja .cats').scrollTop = arriba;
   };
   const leer = () => { x.nota = $('#nota').value.trim(); x.fecha = $('#fecha').value || x.fecha; };
@@ -543,7 +555,7 @@ function saldar(id) {
   const d = D.deudas.find(d => d.id === id), resta = d.monto - suma(d.pagos), cobro = d.tipo === 'medeben', tipo = cobro ? 'ingreso' : 'gasto';
   const cid = cobro ? 'cobros' : 'deudas';
   const sel = cobro ? 'otros' : cid;
-  const cats = D.categorias.filter(c => c.tipo === tipo);
+  const cats = D.categorias.filter(c => c.tipo === tipo && enTemporada(c, hoy()));
   if (!cobro && !cats.some(c => c.id === cid)) cats.push({id: cid, nombre: 'Deudas'});
   formulario(cobro ? 'Registrar cobro' : 'Registrar pago',
     dinero('Monto (puede ser una parte)', 'monto', resta) + `<label>${cobro ? 'Entra en' : 'Sale de'}<select name="mon">${opciones(D.monederos, ui.mon)}</select></label><label>Categoría<select name="cat">${opciones(cats, sel)}</select></label>`,
