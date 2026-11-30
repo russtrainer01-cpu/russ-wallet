@@ -118,3 +118,5 @@ nav{grid-template-columns:repeat(6,minmax(0,1fr))}nav button{font-size:10px;min-
 form .dos{align-items:end}
 #vista .avisos .pend{font-size:12.5px;letter-spacing:-.2px}
 #vista .avisos{flex-wrap:wrap}#vista .avisos .pend{flex:1 1 45%}
+#vista .avisos .chipauto{border:2px solid #ffd075}
+.btn.autoentra{background:linear-gradient(90deg,#3fd9a4,#8ff0cf);color:#06382a}

@@ -50,6 +50,8 @@ function completar(d) {
   if (d.nombre === undefined) d.nombre = 'Russ';
   if (!Array.isArray(d.tarjetas)) d.tarjetas = [['naranja','Naranja','#ff8a3d'],['credicoop','Credicoop','#4aa3ff'],['uala','Ualá','#b98cff'],['cencosud','Cencosud','#6fe3c0']].map(([id, nombre, color]) => ({id, nombre, color}));
   if (!Array.isArray(d.compras)) d.compras = [];
+  // apartado de dinero que se administra: solo para quien ya tenía el monedero de su emprendimiento original
+  if (d.auto === undefined && d.monederos.some(w => w.id === 'trainer')) d.auto = {persona: '', semanal: 0, cuota: 0, gas: 0, movs: []};
   const prestados = new Set(d.compras.filter(c => c.persona).flatMap(c => [...Object.values(c.pagos), ...Object.values(c.cobros)]));
   d.movimientos.forEach(x => { if (prestados.has(x.id)) x.ajeno = true; });
   return d;
@@ -145,7 +147,8 @@ function vInicio() {
     const av = [];
     if (pendientes.length) av.push(`<button class="g pend" data-a="tab" data-v="pagos">📌 ${pendientes.length} por pagar <b>${plata(suma(pendientes))}</b></button>`);
     if (ui.mes === mesDe(hoy()) && (actual || sig)) av.push(`<button class="g pend" data-a="vertarjetas" data-v="${actual ? mesDe(hoy()) : prox}">💳 ${actual ? 'Este mes' : 'Próximo'} <b>${plata(actual || sig)}</b></button>`);
-    if (deOtros()) av.push(`<button class="g pend" data-a="verotros">${textoOtros(deOtros())}</button>`);
+    if (deOtros()) av.push(`<button class="g pend" data-a="verotros">${deOtros() > 0 ? '🤝 De otros' : '🤝 Adelantado'} <b>${plata(Math.abs(deOtros()))}</b></button>`);
+    if (D.auto) av.push(`<button class="g pend chipauto" data-a="auto">🚗 Auto · ${!D.auto.persona ? 'toca para empezar' : `<b>${plata(autoSaldo())}</b>${autoSemana() ? '' : ' ⚠️'}`}</button>`);
     return av.length ? `<div class="avisos">${av.join('')}</div>` : '';
   })()}
   <div class="g grafico">
@@ -229,11 +232,56 @@ function vAjustes() {
 }
 
 function pintar() {
-  const v = {inicio: vInicio, movs: vMovs, tarjetas: vTarjetas, metas: vMetas, pagos: vPagos, ajustes: vAjustes}[ui.tab];
+  const v = {inicio: vInicio, auto: vAuto, movs: vMovs, tarjetas: vTarjetas, metas: vMetas, pagos: vPagos, ajustes: vAjustes}[ui.tab];
   const caja = $('#vista'), arriba = caja.dataset.tab === ui.tab ? caja.scrollTop : 0;
   caja.innerHTML = v(); caja.dataset.tab = ui.tab; caja.scrollTop = arriba;
   $('#acc').innerHTML = ui.tab === 'inicio' || ui.tab === 'movs' ? `<button class="menos" data-a="nuevo" data-v="gasto"><i>−</i>Gasto</button>${D.monederos.length > 1 ? '<button class="pasar" data-a="nuevo" data-v="transfer" aria-label="Transferir entre monederos"><i>⇄</i>Pasar</button>' : ''}<button class="mas" data-a="nuevo" data-v="ingreso"><i>+</i>Ingreso</button>` : '';
-  $('#nav').innerHTML = [['inicio','🏠','Inicio'],['movs','🧾','Historial'],['tarjetas','💳','Tarjetas'],['metas','🐷','Metas'],['pagos','📅','Pagos'],['ajustes','⚙️','Ajustes']].map(([k, i, n]) => `<button class="${ui.tab === k ? 'sel' : ''}" data-a="tab" data-v="${k}"><i>${i}</i>${n}</button>`).join('');
+  $('#nav').innerHTML = [['inicio','🏠','Inicio'],['movs','🧾','Historial'],['tarjetas','💳','Tarjetas'],['metas','🐷','Metas'],['pagos','📅','Pagos'],['ajustes','⚙️','Ajustes']].map(([k, i, n]) => `<button class="${ui.tab === k || (ui.tab === 'auto' && k === 'inicio') ? 'sel' : ''}" data-a="tab" data-v="${k}"><i>${i}</i>${n}</button>`).join('');
+}
+
+/* ---------- auto: dinero que se administra, no cuenta en los números propios ---------- */
+const AUTO_TIPOS = {entra: ['🟢', 'transfirió'], cuota: ['🔴', 'Cuota del auto'], gas: ['🔴', 'Préstamo del gas']};
+const autoSaldo = () => D.auto.movs.reduce((t, x) => t + (x.tipo === 'entra' ? x.monto : -x.monto), 0);
+// lo recibido de lunes a domingo de la semana actual
+function autoSemana() {
+  const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  const lunes = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; d.setDate(d.getDate() + 6);
+  const domingo = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return suma(D.auto.movs.filter(x => x.tipo === 'entra' && x.fecha >= lunes && x.fecha <= domingo));
+}
+const autoNombre = x => x.tipo === 'entra' ? `${D.auto.persona} transfirió` : AUTO_TIPOS[x.tipo][1];
+
+function vAuto() {
+  const a = D.auto, n = autoSaldo(), sem = autoSemana();
+  if (!a.persona) return `<h1>🚗 Auto</h1><div class="g caja">Aquí llevas el dinero que administras. No cuenta en tu saldo, ingresos, gastos ni gráfico.</div><button class="btn prin" data-a="autoconf">Empezar</button>`;
+  const falta = a.semanal - sem;
+  return `<h1>🚗 Auto</h1>
+  <div class="g caja"><div class="m">${n < 0 ? 'Pagaste de más' : 'Guardado para pagar'}</div><div class="grande">${plata(Math.abs(n))}</div><div class="m">Dinero que administras · no cuenta en tus números</div></div>
+  <div class="g caja">${!sem ? '<span class="alerta">⚠️ Esta semana todavía no anotaste transferencia</span>' : `Esta semana entró <b>${plata(sem)}</b>${a.semanal ? falta > 0 ? ` · faltan <b class="alerta">${plata(falta)}</b>` : ' · <span class="verde">completo ✓</span>' : ''}`}</div>
+  <button class="btn prin autoentra" data-a="automov" data-v="entra">+ ${esc(a.persona)} transfirió</button>
+  <div class="dos"><button class="g btn" data-a="automov" data-v="cuota">Pagar cuota</button><button class="g btn" data-a="automov" data-v="gas">Pagar gas</button></div>
+  ${a.movs.length ? `<h2>Movimientos</h2><div class="g caja col">${ordenados(a.movs).map(x => `<button class="fila" data-a="autoeditar" data-v="${esc(x.id)}"><span style="font-size:20px">${AUTO_TIPOS[x.tipo][0]}</span><span class="txt"><span>${esc(autoNombre(x))}</span><span class="m">${fechaCorta(x.fecha)}${x.nota ? ' · ' + esc(x.nota) : ''}</span></span><b class="num ${x.tipo === 'entra' ? 'verde' : 'rosa'}">${x.tipo === 'entra' ? '+' : '−'}${plata(x.monto)}</b></button>`).join('')}</div>` : ''}
+  <button class="g btn mini" data-a="autoconf">✏️ Nombre y montos habituales</button>`;
+}
+
+function autoMov(tipo, id) {
+  const a = D.auto, previo = a.movs.find(x => x.id === id);
+  const sugerido = tipo === 'entra' ? Math.max(0, a.semanal - autoSemana()) : a[tipo];
+  const x = previo || {tipo, monto: sugerido, fecha: hoy(), nota: ''};
+  formulario(autoNombre(x), dinero('Monto', 'monto', x.monto) + campo('Fecha', 'fecha', x.fecha, 'type="date" required') + campo('Nota (opcional)', 'nota', x.nota, 'maxlength="60"'),
+    v => {
+      if (!num(v.monto) || !v.fecha) return aviso('Completa el monto y la fecha');
+      const d = {monto: num(v.monto), fecha: v.fecha, nota: v.nota.trim()};
+      if (previo) Object.assign(previo, d); else a.movs.push({id: uid(), creado: Date.now(), tipo: x.tipo, ...d});
+      listo('Guardado');
+    },
+    previo ? () => { a.movs = a.movs.filter(m => m.id !== id); listo('Borrado'); } : null);
+}
+function autoConf() {
+  const a = D.auto;
+  formulario('Datos del auto', campo('¿Quién te transfiere?', 'persona', a.persona, 'required maxlength="20"') +
+    dinero('Cuánto debe entrar por semana (opcional)', 'semanal', a.semanal) + dinero('Pago habitual de la cuota (opcional)', 'cuota', a.cuota) + dinero('Pago habitual del gas (opcional)', 'gas', a.gas),
+    v => { if (!v.persona.trim()) return aviso('Escribe un nombre'); Object.assign(a, {persona: v.persona.trim(), semanal: num(v.semanal), cuota: num(v.cuota), gas: num(v.gas)}); listo('Guardado'); });
 }
 
 /* ---------- tarjetas y cuotas ---------- */
@@ -621,6 +669,8 @@ const globales = {
   nuevacompra: () => editarCompra(), compra: v => editarCompra(v), tarjeta: editarTarjeta,
   pagarcuota: v => cuotaToque(v, false), cobrarcuota: v => cuotaToque(v, true), pagarresumen: pagarResumen, cobrarpersona: cobrarPersona,
   mest: v => { ui.mesT = moverMes(ui.mesT, +v); pintar(); }, vistat: v => { ui.vistaT = v; pintar(); },
+  auto: () => { ui.tab = 'auto'; pintar(); }, automov: autoMov, autoconf: autoConf,
+  autoeditar: id => autoMov(D.auto.movs.find(x => x.id === id).tipo, id),
   verotros: () => { ui.tab = 'tarjetas'; ui.vistaT = 'persona'; ui.mesT = mesDe(hoy()); pintar(); },
   vertarjetas: v => { ui.tab = 'tarjetas'; ui.mesT = v; pintar(); },
   nombre: () => formulario('Tu nombre', campo('Nombre', 'nombre', D.nombre, 'required maxlength="20"'), v => { if (!v.nombre.trim()) return aviso('Escribe tu nombre'); D.nombre = v.nombre.trim(); listo('Guardado'); }),
