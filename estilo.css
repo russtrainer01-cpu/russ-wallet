@@ -117,3 +117,4 @@ nav{grid-template-columns:repeat(6,minmax(0,1fr))}nav button{font-size:10px;min-
 .anotar .cats button.contarjeta{border-color:#ffd075;background:rgba(255,208,117,.18)}
 form .dos{align-items:end}
 #vista .avisos .pend{font-size:12.5px;letter-spacing:-.2px}
+#vista .avisos{flex-wrap:wrap}#vista .avisos .pend{flex:1 1 45%}
