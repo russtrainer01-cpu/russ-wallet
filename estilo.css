@@ -127,3 +127,5 @@ form .dos{align-items:end}
 .porvencer{border:2px solid #ffd075;margin-bottom:10px}
 @media (max-height:700px){#vista .burbuja{width:38px;height:38px;top:4px;font-size:18px}#vista .burbuja b{min-width:20px;height:20px;font-size:12px;line-height:20px}}
 #vista .caja>button.r{background:none;border:0;padding:0;width:100%;text-align:left;gap:8px}
+
+.ahorro{color:#5ee6a8}

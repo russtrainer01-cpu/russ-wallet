@@ -79,12 +79,13 @@ function guardar() {
 let tAviso;
 function aviso(t) { const a = $('#aviso'); a.textContent = t; a.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => a.hidden = true, 3200); }
 
-const cat = id => D.categorias.find(c => c.id === id) || {nombre: 'Sin categoría', emo: '•', color: '#b9a9cf'};
+const AHORRO = {nombre: 'Ahorro', emo: '🐷', color: '#5ee6a8'};
+const cat = id => id === '_ahorro' ? AHORRO : D.categorias.find(c => c.id === id) || {nombre: 'Sin categoría', emo: '•', color: '#b9a9cf'};
 const mon = id => D.monederos.find(m => m.id === id) || {nombre: '—'};
 function saldo(id) {
   return D.movimientos.filter(x => !x.ajeno).reduce((t, x) => {
     if (x.tipo === 'ingreso' && x.mon === id) return t + x.monto;
-    if (x.tipo === 'gasto' && x.mon === id) return t - x.monto;
+    if ((x.tipo === 'gasto' || x.tipo === 'ahorro') && x.mon === id) return t - x.monto;
     if (x.tipo === 'transfer') { if (x.mon === id) t -= x.monto; if (x.destino === id) t += x.monto; }
     return t;
   }, mon(id).inicial || 0);
@@ -98,7 +99,8 @@ const textoOtros = n => n > 0 ? `🤝 De otros, sin pagar: <b>${plata(n)}</b>` :
 const totalTipo = (lista, tipo, f = ui.mon) => suma(lista.filter(x => x.tipo === tipo && (!f || x.mon === f)));
 function porCategoria(lista, tipo) {
   const t = {};
-  lista.filter(x => x.tipo === tipo && (!ui.mon || x.mon === ui.mon)).forEach(x => t[x.cat] = (t[x.cat] || 0) + x.monto);
+  // en "En qué se va" el ahorro aparece como una porción propia, sin contar como gasto
+  lista.filter(x => (x.tipo === tipo || (tipo === 'gasto' && x.tipo === 'ahorro')) && (!ui.mon || x.mon === ui.mon)).forEach(x => t[x.cat] = (t[x.cat] || 0) + x.monto);
   return Object.entries(t).sort((a, b) => b[1] - a[1]);
 }
 // porcentajes enteros que siempre suman 100
@@ -129,19 +131,21 @@ function datosCat() {
 const limiteDe = (c, v) => { const l = ui.tipo === 'gasto' && !ui.mon ? c.limite : 0; return {l, uso: l ? v * 100 / l : 0}; };
 
 function vInicio() {
-  const lista = delMes(ui.mes), ent = totalTipo(lista, 'ingreso'), sal = totalTipo(lista, 'gasto');
+  const lista = delMes(ui.mes), ent = totalTipo(lista, 'ingreso'), sal = totalTipo(lista, 'gasto'), aho = totalTipo(lista, 'ahorro');
   // al filtrar un monedero, las transferencias también cuentan para lo que queda
   const tr = ui.mon ? suma(lista.filter(x => x.tipo === 'transfer'), x => x.destino === ui.mon ? x.monto : -x.monto) : 0;
   const {cats, pct} = datosCat();
   let ac = 0;
   const cono = cats.map(([id, v]) => { const ini = ac; ac += v * 100 / suma(cats, c => c[1]); return `${esc(cat(id).color)} ${ini}% ${ac}%`; }).join(',');
-  const total = ui.tipo === 'gasto' ? sal : ent;
+  const total = ui.tipo === 'gasto' ? sal + aho : ent;
+  // el ahorro siempre se ve en la leyenda, aunque sea de los montos más chicos
+  const visibles = cats.map((c, i) => [...c, i]).filter(([id], i) => i < (cats.findIndex(c => c[0] === '_ahorro') > 5 ? 5 : 6) || id === '_ahorro');
   const pendientes = ui.mes === mesDe(hoy()) ? [...D.fijos.filter(f => !pagoDe(f, ui.mes)), ...semPendientes()] : [];
   const alertas = cats.filter(([id, v]) => limiteDe(cat(id), v).uso >= 80).length;
   return `<div class="r cab"><h1>Hola, ${esc(D.nombre)}</h1>${barraMes()}</div>
   ${bloqueado ? '<div class="g caja alerta">No se pueden leer o guardar tus datos. No anotes nada todavía y restaura una copia desde Ajustes.</div>' : ''}
-  <div class="sobre"><div class="g resumen"><div class="m">${ui.mon ? esc(mon(ui.mon).nombre) + ' · ' : ''}Te queda de este mes</div><div class="grande">${plata(ent - sal + tr)}</div>
-    <div class="r"><span class="verde">↑ ${plata(ent)}</span>${tr ? `<span class="m">⇄ ${plata(tr)}</span>` : ''}<span class="rosa">↓ ${plata(sal)}</span></div></div>${burbuja()}</div>
+  <div class="sobre"><div class="g resumen"><div class="m">${ui.mon ? esc(mon(ui.mon).nombre) + ' · ' : ''}Te queda de este mes</div><div class="grande">${plata(ent - sal - aho + tr)}</div>
+    <div class="r"><span class="verde">↑ ${plata(ent)}</span>${tr ? `<span class="m">⇄ ${plata(tr)}</span>` : ''}${aho ? `<span class="ahorro">🐷 ${plata(aho)}</span>` : ''}<span class="rosa">↓ ${plata(sal)}</span></div></div>${burbuja()}</div>
   <div class="mons n${Math.min(3, D.monederos.length)}">${D.monederos.map(w => `<button class="g mon ${ui.mon === w.id ? 'sel' : ''}" data-a="filtro" data-v="${esc(w.id)}"><img src="${imagen(w)}" alt=""><span><span class="m">${esc(w.nombre)}</span><b>${plata(saldo(w.id))}</b>${apartado(w.id) ? `<span class="m apart">🐷 ${plata(apartado(w.id))}</span>` : ''}</span></button>`).join('')}</div>
   ${(() => {
     const prox = moverMes(mesDe(hoy()), 1);
@@ -156,8 +160,8 @@ function vInicio() {
   <div class="g grafico">
     <div class="dos">${['gasto','ingreso'].map(t => `<button class="g chip ${ui.tipo === t ? 'sel' : ''}" data-a="tipo" data-v="${t}">${t === 'gasto' ? 'En qué se va' : 'De dónde entra'}</button>`).join('')}</div>
     <button class="zona" data-a="resumen" aria-label="Ver detalle por categoría">
-      <span class="lienzo"><span class="dona" style="background:${cats.length ? `conic-gradient(${cono})` : 'rgba(255,255,255,.12)'}"><span><span class="m">${ui.tipo === 'gasto' ? 'Gastos' : 'Ingresos'}</span><b>${plata(total)}</b></span></span></span>
-      <span class="leyenda">${cats.length ? cats.slice(0, 6).map(([id, v], i) => { const c = cat(id); return `<span class="ley"><i style="background:${esc(c.color)}"></i><span>${esc(c.emo)} ${esc(c.nombre)}${limiteDe(c, v).uso >= 80 ? ' ⚠️' : ''}</span><b>${pct[i]}%</b></span>`; }).join('') : `<span class="m">Aún no hay ${ui.tipo === 'gasto' ? 'gastos' : 'ingresos'} en este mes</span>`}</span>
+      <span class="lienzo"><span class="dona" style="background:${cats.length ? `conic-gradient(${cono})` : 'rgba(255,255,255,.12)'}"><span><span class="m">${ui.tipo === 'ingreso' ? 'Ingresos' : aho ? 'Salidas' : 'Gastos'}</span><b>${plata(total)}</b></span></span></span>
+      <span class="leyenda">${cats.length ? visibles.map(([id, v, i]) => { const c = cat(id); return `<span class="ley"><i style="background:${esc(c.color)}"></i><span>${esc(c.emo)} ${esc(c.nombre)}${limiteDe(c, v).uso >= 80 ? ' ⚠️' : ''}</span><b>${pct[i]}%</b></span>`; }).join('') : `<span class="m">Aún no hay ${ui.tipo === 'gasto' ? 'gastos' : 'ingresos'} en este mes</span>`}</span>
     </button>
     ${cats.length ? `<button class="vertodo ${alertas ? 'alerta' : ''}" data-a="resumen">${alertas ? '⚠️ Revisa tus límites' : 'Ver detalle'} ›</button>` : ''}
   </div>`;
@@ -177,6 +181,7 @@ function resumen() {
 
 function filaMov(x) {
   const t = x.tipo === 'transfer';
+  if (x.tipo === 'ahorro') return `<button class="fila" data-a="editar" data-v="${esc(x.id)}">${emo(AHORRO)}<span class="txt"><span>Compré ${dolar(x.usd)}</span><span class="m">${fechaCorta(x.fecha)} · ${esc(mon(x.mon).nombre)} · a ${pesos(x.cotiz)}</span></span><b class="num ahorro">−${plata(x.monto)}</b></button>`;
   const c = t ? {emo: '⇄', color: '#7cc4ff', nombre: `${mon(x.mon).nombre} → ${mon(x.destino).nombre}`} : cat(x.cat);
   return `<button class="fila" data-a="editar" data-v="${esc(x.id)}">${emo(c)}<span class="txt"><span>${esc(c.nombre)}</span><span class="m">${fechaCorta(x.fecha)}${t ? '' : ' · ' + esc(mon(x.mon).nombre)}${x.nota ? ' · ' + esc(x.nota) : ''}${x.ajeno ? ' · de otros, no cuenta' : ''}</span></span><b class="num ${t ? '' : x.tipo === 'ingreso' ? 'verde' : 'rosa'}">${t ? '' : x.tipo === 'ingreso' ? '+' : '−'}${plata(x.monto)}</b></button>`;
 }
@@ -192,15 +197,16 @@ function vMovs() {
 
 function vMetas() {
   return `<h1>Mis metas</h1>
+  ${vDolares()}
   ${D.metas.length ? D.metas.map(g => {
     const a = ahorrado(g), p = Math.floor(a * 100 / g.objetivo), falta = g.objetivo - a;
     let plan = falta <= 0 ? '🎉 Meta cumplida' : `Faltan ${plata(falta)}`;
     if (falta > 0 && g.fecha) plan += g.fecha < hoy() ? ' · la fecha ya pasó' : ` · aparta ${plata(Math.ceil(falta / mesesHasta(g.fecha)))} por mes hasta ${nombreMes(mesDe(g.fecha)).toLowerCase()}`;
     return `<div class="g caja col"><button class="r" data-a="meta" data-v="${esc(g.id)}" style="text-align:left"><span><b>${esc(g.nombre)}</b><br><span class="m">${plata(a)} de ${plata(g.objetivo)} · editar</span></span><b style="font-size:23px">${p}%</b></button>${barra(p, 'linear-gradient(90deg,#8b5cf6,#ff85b0)')}<div class="m">${plan}</div>
     <div class="dos"><button class="btn prin mini" data-a="aporte" data-v="${esc(g.id)}">Apartar</button><button class="g mini" data-a="retiro" data-v="${esc(g.id)}">Retirar</button></div></div>`;
-  }).join('') : vacio('cerdito', 'Crea tu primera meta y mira cómo crece tu ahorro')}
+  }).join('') : D.dolares ? '' : vacio('cerdito', 'Crea tu primera meta y mira cómo crece tu ahorro')}
   <button class="btn prin" data-a="meta">+ Nueva meta</button>
-  <div class="m" style="text-align:center">Apartar no saca la plata del monedero, la marca como reservada</div>`;
+  ${D.metas.length ? '<div class="m" style="text-align:center">Apartar no saca la plata del monedero, la marca como reservada</div>' : ''}`;
 }
 
 function vPagos() {
@@ -548,7 +554,9 @@ function leerCompra(v) {
   return {tarjeta: v.tarjeta, desc: v.desc.trim(), cuotas, desde: Math.max(1, num(v.desde)), total: v.modo === 'cuota' ? monto * cuotas : monto, primer: v.primer, persona: v.persona.trim(), cat: v.cat, fecha: v.fecha};
 }
 function vistaPrevia() {
-  const f = $('#hoja form'), caja = $('#previa'); if (!f || !caja) return;
+  const f = $('#hoja form'), usd = $('#usd');
+  if (f && usd) { const c = decimal(f.cotiz.value); usd.textContent = dolar(c ? centavos(num(f.monto.value) / c) : 0); }
+  const caja = $('#previa'); if (!f || !caja) return;
   const d = leerCompra(Object.fromEntries(new FormData(f)));
   if (!d.total || d.desde > d.cuotas) { caja.textContent = 'No se descuenta de tu saldo hasta que marques la cuota como pagada'; return; }
   const l = cuotasDe(d);
@@ -643,6 +651,7 @@ function formulario(titulo, campos, alGuardar, alBorrar, boton = 'Guardar') {
 // anotar gasto, ingreso o transferencia
 function anotar(tipo, id) {
   const previo = D.movimientos.find(x => x.id === id);
+  if (previo && previo.tipo === 'ahorro') return compraUsd(id);
   const x = previo ? {...previo} : {tipo, monto: 0, mon: ui.mon || D.monederos[0].id, cat: '', nota: '', fecha: ui.mes === mesDe(hoy()) ? hoy() : ui.mes + '-01'};
   if (x.tipo === 'transfer' && !x.destino) x.destino = D.monederos.find(w => w.id !== x.mon).id;
   let confirmado = false;
@@ -834,6 +843,98 @@ function importar() {
   i.click();
 }
 
+/* ---------- ahorro en dólares ---------- */
+// admite "1.485,50", "1485.5" y "1.500"
+function decimal(s) {
+  const t = String(s).replace(/[^\d.,]/g, ''), m = t.match(/[.,](\d{1,2})$/);
+  const entero = (m ? t.slice(0, m.index) : t).replace(/\D/g, '').slice(0, 12);
+  return Number(entero + (m ? '.' + m[1] : '')) || 0;
+}
+const centavos = n => Math.round(n * 100) / 100;
+const numero = n => n.toLocaleString('es-AR', {maximumFractionDigits: 2, useGrouping: 'always'});
+const dolar = n => 'US$' + numero(n);
+const pesos = n => '$' + numero(n);
+const campoDec = (et, name, val) => campo(et, name, val ? numero(val).replace(/\./g, '') : '', 'inputmode="decimal" autocomplete="off"');
+const comprasUsd = () => D.movimientos.filter(x => x.tipo === 'ahorro');
+const cobradoUsd = p => centavos(suma(p.pagos, x => x.usd));
+const pendienteUsd = p => centavos(p.usd - cobradoUsd(p));
+const ahorroUsd = () => centavos(D.dolares.inicial + suma(comprasUsd(), x => x.usd) + suma(D.dolares.deben, cobradoUsd));
+
+function vDolares() {
+  const d = D.dolares;
+  // solo se ofrece a quien tiene los apartados personales; en una app nueva no aparece
+  if (!d) return D.auto === undefined ? '' : '<button class="g caja r" data-a="dolares" style="text-align:left"><span><b>💵 Ahorro en dólares</b><br><span class="m">Toca para empezar</span></span><span>›</span></button>';
+  const tengo = ahorroUsd(), p = Math.floor(tengo * 100 / d.meta);
+  const deben = d.deben.filter(x => pendienteUsd(x) > 0), porCobrar = centavos(suma(deben, pendienteUsd));
+  const falta = centavos(d.meta - tengo - porCobrar), vencida = d.fecha && d.fecha < hoy();
+  const meses = d.fecha ? mesesHasta(d.fecha) : 1;
+  let plan;
+  if (tengo >= d.meta) plan = '<div class="verde">🎉 Meta cumplida</div>';
+  else if (falta <= 0) plan = '<div class="verde">Cuando te paguen llegas a tu meta</div>';
+  else plan = `<div class="r alerta"><span>${vencida ? 'La fecha ya pasó, te falta' : 'Te falta comprar' + (d.fecha ? ' antes del ' + fechaCorta(d.fecha) : '')}</span><b>${dolar(falta)}</b></div>${!vencida && meses > 1 ? `<div class="m">Son ${dolar(Math.ceil(falta / meses))} por mes</div>` : ''}`;
+  const historial = [...comprasUsd().map(x => ({...x, quien: ''})), ...d.deben.flatMap(x => x.pagos.map(g => ({...g, quien: x.persona, deuda: x.id})))].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  return `<div class="g caja col dolares"><button class="r" data-a="dolares" style="text-align:left"><span><b>💵 Ahorro en dólares</b><br><span class="m">${dolar(tengo)} de ${dolar(d.meta)} · editar</span></span><b style="font-size:23px">${p}%</b></button>${barra(p, 'linear-gradient(90deg,#8b5cf6,#ff85b0)')}
+    ${deben.map(x => `<div class="fila"><span style="font-size:20px">👤</span><button class="txt" data-a="dedolar" data-v="${esc(x.id)}" style="text-align:left"><span><b>${esc(x.persona)} te debe</b></span>${x.pagos.length ? `<span class="m">de ${dolar(x.usd)}</span>` : ''}</button><b class="num">${dolar(pendienteUsd(x))}</b><button class="g mini" data-a="cobrarusd" data-v="${esc(x.id)}">Cobrar</button></div>`).join('')}
+    ${porCobrar && tengo < d.meta ? `<div class="r"><span>Cuando te paguen</span><b>${dolar(centavos(tengo + porCobrar))}</b></div>` : ''}${plan}
+    <button class="btn prin" data-a="comprausd">Compré dólares</button><button class="g btn mini" data-a="dedolar">+ Me deben dólares</button>
+    ${historial.map(x => `<button class="fila" data-a="${x.quien ? 'dedolar' : 'editar'}" data-v="${esc(x.quien ? x.deuda : x.id)}"><span class="txt"><span>${x.quien ? esc(x.quien) + ' te pagó' : 'Compraste'}</span><span class="m">${fechaCorta(x.fecha)}${x.quien ? '' : ' · ' + plata(x.monto)}</span></span><b class="num verde">+${dolar(x.usd)}</b></button>`).join('')}</div>`;
+}
+
+function editarDolares() {
+  const d = D.dolares || {inicial: 0, meta: 0, fecha: hoy().slice(0, 4) + '-12-31'};
+  formulario(D.dolares ? 'Editar ahorro' : '💵 Ahorro en dólares',
+    campoDec(D.dolares ? 'Saldo inicial en dólares (sin tus compras ni cobros)' : 'Cuántos dólares tienes hoy', 'inicial', d.inicial) + campoDec('Meta en dólares', 'meta', d.meta) + campo('Para cuándo', 'fecha', d.fecha, 'type="date"'),
+    v => {
+      if (!decimal(v.meta)) return aviso('Escribe tu meta');
+      D.dolares = {deben: [], ...D.dolares, inicial: decimal(v.inicial), meta: decimal(v.meta), fecha: v.fecha};
+      listo('Guardado');
+    });
+}
+
+function compraUsd(id) {
+  const previo = D.movimientos.find(x => x.id === id);
+  const x = previo || {monto: 0, cotiz: 0, mon: ui.mon || D.monederos[0].id, fecha: hoy()};
+  formulario(previo ? 'Editar compra de dólares' : '💵 Compré dólares',
+    dinero('Cuántos pesos gastaste', 'monto', x.monto) + campoDec('A cuánto el dólar', 'cotiz', x.cotiz) +
+    `<div class="g caja col"><div class="r"><span>Sumas a tu ahorro</span><b class="verde" id="usd" style="font-size:24px"></b></div><div class="m">Los pesos salen del monedero como ahorro, no como gasto</div></div><label>Desde<select name="mon">${opciones(D.monederos, x.mon)}</select></label>` + campo('Fecha', 'fecha', x.fecha, 'type="date" required'),
+    v => {
+      const monto = num(v.monto), cotiz = decimal(v.cotiz), usd = cotiz ? centavos(monto / cotiz) : 0;
+      if (!monto || !usd) return aviso('Completa los pesos y la cotización');
+      const m = {tipo: 'ahorro', cat: '_ahorro', monto, cotiz, usd, mon: v.mon, fecha: v.fecha, nota: ''};
+      if (previo) Object.assign(previo, m); else D.movimientos.push({id: uid(), creado: Date.now(), ...m});
+      ui.mes = mesDe(v.fecha); listo(`Sumaste ${dolar(usd)}`);
+    },
+    previo ? () => { D.movimientos = D.movimientos.filter(m => m.id !== id); listo('Compra borrada. Los pesos volvieron al monedero'); } : null);
+  vistaPrevia();
+}
+
+function editarDeudaUsd(id) {
+  const p = D.dolares.deben.find(p => p.id === id) || {persona: '', usd: 0, pagos: []};
+  formulario(id ? 'Editar deuda en dólares' : 'Me deben dólares',
+    campo('Quién', 'persona', p.persona, 'required maxlength="30"') + campoDec('Cuántos dólares en total', 'usd', p.usd) +
+    (p.pagos.length ? `<div class="g caja col">${p.pagos.map(g => `<div class="r"><span>Pagó el ${fechaCorta(g.fecha)}</span><b>${dolar(g.usd)}</b></div>`).join('')}</div><button type="button" class="g btn mini" data-a="deshacer">Deshacer el último pago</button>` : ''),
+    v => {
+      const usd = decimal(v.usd);
+      if (!v.persona.trim() || !usd) return aviso('Completa quién y cuánto');
+      if (usd < cobradoUsd(p)) return aviso('Ya te pagó ' + dolar(cobradoUsd(p)));
+      const n = {persona: v.persona.trim(), usd};
+      if (id) Object.assign(p, n); else D.dolares.deben.push({id: uid(), pagos: [], ...n});
+      listo('Guardado');
+    },
+    id ? () => { D.dolares.deben = D.dolares.deben.filter(x => x.id !== id); listo('Borrado'); } : null);
+  hoja.deshacer = () => { p.pagos.pop(); listo('Pago deshecho'); };
+}
+
+function cobrarUsd(id) {
+  const p = D.dolares.deben.find(p => p.id === id), resta = pendienteUsd(p);
+  formulario('Cobro de ' + esc(p.persona),
+    campoDec('Dólares que te pagó (puede ser una parte)', 'usd', resta) + campo('Fecha', 'fecha', hoy(), 'type="date" required') + '<div class="m">Se suma a tu ahorro en dólares. No toca tus pesos</div>',
+    v => {
+      const usd = decimal(v.usd); if (!usd || usd > resta) return aviso('Escribe un monto hasta ' + dolar(resta));
+      p.pagos.push({usd, fecha: v.fecha}); listo(`Sumaste ${dolar(usd)}`);
+    });
+}
+
 /* ---------- eventos ---------- */
 const globales = {
   tab: v => { if (v === 'tarjetas') ui.mesT = delResumen(mesDe(hoy()), pagada).some(q => !pagada(q)) ? mesDe(hoy()) : moverMes(mesDe(hoy()), 1); ui.tab = v; cerrar(); pintar(); $('#vista').scrollTop = 0; },
@@ -845,6 +946,7 @@ const globales = {
   fijo: editarFijo, pagar, deuda: v => editarDeuda(v), nuevadeuda: v => editarDeuda(null, v), saldar,
   categoria: v => editarCat(v), nuevacat: v => editarCat(null, v), monedero: editarMonedero,
   exportar, importar,
+  dolares: editarDolares, comprausd: () => compraUsd(), dedolar: v => editarDeudaUsd(v), cobrarusd: cobrarUsd,
   nuevacompra: () => editarCompra(), compra: v => editarCompra(v), tarjeta: editarTarjeta,
   pagarcuota: v => cuotaToque(v, false), cobrarcuota: v => cuotaToque(v, true), pagarresumen: pagarResumen, cobrarpersona: cobrarPersona,
   mest: v => { ui.mesT = moverMes(ui.mesT, +v); pintar(); }, vistat: v => { ui.vistaT = v; pintar(); },
