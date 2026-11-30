@@ -93,36 +93,48 @@ const barraMes = () => `<div class="r mes"><button class="g" data-a="mes" data-v
 const barra = (p, color) => `<div class="barra"><i style="width:${Math.min(100, Math.max(0, p))}%;background:${color}"></i></div>`;
 const emo = c => `<span class="emo" style="background:${esc(c.color)}40">${esc(c.emo)}</span>`;
 
+function datosCat() {
+  const cats = porCategoria(delMes(ui.mes), ui.tipo);
+  return {cats, pct: porcentajes(cats.map(c => c[1]))};
+}
+const limiteDe = (c, v) => { const l = ui.tipo === 'gasto' && !ui.mon ? c.limite : 0; return {l, uso: l ? v * 100 / l : 0}; };
+
 function vInicio() {
   const lista = delMes(ui.mes), ent = totalTipo(lista, 'ingreso'), sal = totalTipo(lista, 'gasto');
   // al filtrar un monedero, las transferencias también cuentan para lo que queda
   const tr = ui.mon ? suma(lista.filter(x => x.tipo === 'transfer'), x => x.destino === ui.mon ? x.monto : -x.monto) : 0;
-  const cats = porCategoria(lista, ui.tipo), pct = porcentajes(cats.map(c => c[1]));
+  const {cats, pct} = datosCat();
   let ac = 0;
-  const cono = cats.map(([id], i) => { const ini = ac; ac += cats[i][1] * 100 / suma(cats, c => c[1]); return `${esc(cat(id).color)} ${ini}% ${ac}%`; }).join(',');
-  const antes = Object.fromEntries(porCategoria(delMes(moverMes(ui.mes, -1)), ui.tipo));
+  const cono = cats.map(([id, v]) => { const ini = ac; ac += v * 100 / suma(cats, c => c[1]); return `${esc(cat(id).color)} ${ini}% ${ac}%`; }).join(',');
   const total = ui.tipo === 'gasto' ? sal : ent;
   const pendientes = ui.mes === mesDe(hoy()) ? D.fijos.filter(f => !pagoDe(f, ui.mes)) : [];
-  return `<div class="r"><div><div class="m">Russ Wallet</div><h1>Hola, Russ</h1></div><button data-a="tab" data-v="ajustes" aria-label="Ajustes"><img src="img/icono-180.png" alt="" width="50" height="50" style="border-radius:15px;display:block"></button></div>
-  ${bloqueado ? '<div class="g caja alerta">No se pueden leer o guardar tus datos en este navegador. No anotes nada todavía y restaura una copia desde Ajustes.</div>' : ''}
-  ${barraMes()}
-  <div class="g caja"><div class="m">${ui.mon ? esc(mon(ui.mon).nombre) + ' · ' : ''}Te queda de este mes</div><div class="grande">${plata(ent - sal + tr)}</div>
-    <div class="r"><span class="verde">↑ Entró ${plata(ent)}</span><span class="rosa">↓ Salió ${plata(sal)}</span></div>
-    ${tr ? `<div class="m">Transferencias ${tr > 0 ? 'recibidas' : 'enviadas'}: ${plata(Math.abs(tr))}</div>` : ''}</div>
-  <div class="dos">${D.monederos.map(w => `<button class="g mon ${ui.mon === w.id ? 'sel' : ''}" data-a="filtro" data-v="${esc(w.id)}"><img src="img/${w.img === 'mancuerna' ? 'mancuerna' : 'corazon'}.png" alt=""><span><span class="m">${esc(w.nombre)}</span><b>${plata(saldo(w.id))}</b>${apartado(w.id) ? `<span class="m">Apartado ${plata(apartado(w.id))}</span>` : ''}</span></button>`).join('')}</div>
-  <div class="m" style="text-align:center">Saldo total ${plata(suma(D.monederos, w => saldo(w.id)))} · toca un monedero para filtrar</div>
-  ${pendientes.length ? `<button class="g caja r" data-a="tab" data-v="pagos"><span>📌 ${pendientes.length === 1 ? '1 pago fijo pendiente' : pendientes.length + ' pagos fijos pendientes'}</span><b>${plata(suma(pendientes))} ›</b></button>` : ''}
-  <div class="g caja col">
+  const alertas = cats.filter(([id, v]) => limiteDe(cat(id), v).uso >= 80).length;
+  return `<div class="r cab"><h1>Hola, Russ</h1>${barraMes()}</div>
+  ${bloqueado ? '<div class="g caja alerta">No se pueden leer o guardar tus datos. No anotes nada todavía y restaura una copia desde Ajustes.</div>' : ''}
+  <div class="g resumen"><div class="m">${ui.mon ? esc(mon(ui.mon).nombre) + ' · ' : ''}Te queda de este mes</div><div class="grande">${plata(ent - sal + tr)}</div>
+    <div class="r"><span class="verde">↑ ${plata(ent)}</span>${tr ? `<span class="m">⇄ ${plata(tr)}</span>` : ''}<span class="rosa">↓ ${plata(sal)}</span></div></div>
+  <div class="dos">${D.monederos.map(w => `<button class="g mon ${ui.mon === w.id ? 'sel' : ''}" data-a="filtro" data-v="${esc(w.id)}"><img src="img/${w.img === 'mancuerna' ? 'mancuerna' : 'corazon'}.png" alt=""><span><span class="m">${esc(w.nombre)}</span><b>${plata(saldo(w.id))}</b>${apartado(w.id) ? `<span class="m apart">🐷 ${plata(apartado(w.id))}</span>` : ''}</span></button>`).join('')}</div>
+  ${pendientes.length ? `<button class="g pend r" data-a="tab" data-v="pagos"><span>📌 ${pendientes.length === 1 ? '1 pago pendiente' : pendientes.length + ' pagos pendientes'}</span><b>${plata(suma(pendientes))} ›</b></button>` : ''}
+  <div class="g grafico">
     <div class="dos">${['gasto','ingreso'].map(t => `<button class="g chip ${ui.tipo === t ? 'sel' : ''}" data-a="tipo" data-v="${t}">${t === 'gasto' ? 'En qué se va' : 'De dónde entra'}</button>`).join('')}</div>
-    <div class="dona" style="background:${cats.length ? `conic-gradient(${cono})` : 'rgba(255,255,255,.12)'}"><div><span class="m">${ui.tipo === 'gasto' ? 'Gastos' : 'Ingresos'}</span><b>${plata(total)}</b></div></div>
-    ${cats.length ? cats.map(([id, v], i) => {
-      const c = cat(id), dif = v - (antes[id] || 0);
-      const lim = ui.tipo === 'gasto' && !ui.mon ? c.limite : 0, uso = lim ? v * 100 / lim : 0;
-      return `<button class="fila" data-a="detalle" data-v="${esc(id)}">${emo(c)}<span class="txt"><span>${esc(c.nombre)} <b>${pct[i]}%</b></span>
-      <span class="m">${antes[id] ? (dif === 0 ? 'Igual que el mes anterior' : `${dif > 0 ? '▲' : '▼'} ${plata(Math.abs(dif))} vs mes anterior`) : 'Sin datos el mes anterior'}</span>
-      ${lim ? barra(uso, uso >= 100 ? '#ff6b8a' : uso >= 80 ? '#ffd075' : c.color) + `<span class="m ${uso >= 80 ? 'alerta' : ''}">${uso > 100 ? 'Te pasaste del límite por ' + plata(v - lim) : `${uso >= 80 ? 'Cerca del límite: ' : 'Límite: '}quedan ${plata(lim - v)}`}</span>` : ''}</span><span class="num">${plata(v)}</span></button>`;
-    }).join('') : `<div class="m" style="text-align:center">Aún no hay ${ui.tipo === 'gasto' ? 'gastos' : 'ingresos'} en este mes</div>`}
+    <button class="zona" data-a="resumen" aria-label="Ver detalle por categoría">
+      <span class="lienzo"><span class="dona" style="background:${cats.length ? `conic-gradient(${cono})` : 'rgba(255,255,255,.12)'}"><span><span class="m">${ui.tipo === 'gasto' ? 'Gastos' : 'Ingresos'}</span><b>${plata(total)}</b></span></span></span>
+      <span class="leyenda">${cats.length ? cats.slice(0, 6).map(([id, v], i) => { const c = cat(id); return `<span class="ley"><i style="background:${esc(c.color)}"></i><span>${esc(c.emo)} ${esc(c.nombre)}${limiteDe(c, v).uso >= 80 ? ' ⚠️' : ''}</span><b>${pct[i]}%</b></span>`; }).join('') : `<span class="m">Aún no hay ${ui.tipo === 'gasto' ? 'gastos' : 'ingresos'} en este mes</span>`}</span>
+    </button>
+    ${cats.length ? `<button class="vertodo ${alertas ? 'alerta' : ''}" data-a="resumen">${alertas ? '⚠️ Revisa tus límites' : 'Ver detalle'} ›</button>` : ''}
   </div>`;
+}
+
+function resumen() {
+  const {cats, pct} = datosCat();
+  const antes = Object.fromEntries(porCategoria(delMes(moverMes(ui.mes, -1)), ui.tipo));
+  abrir(ui.tipo === 'gasto' ? 'En qué se va' : 'De dónde entra', `<div class="m">${nombreMes(ui.mes)}${ui.mon ? ' · ' + esc(mon(ui.mon).nombre) : ''}</div>
+  <div class="g caja col">${cats.length ? cats.map(([id, v], i) => {
+    const c = cat(id), dif = v - (antes[id] || 0), {l: lim, uso} = limiteDe(c, v);
+    return `<button class="fila" data-a="detalle" data-v="${esc(id)}">${emo(c)}<span class="txt"><span>${esc(c.nombre)} <b>${pct[i]}%</b></span>
+    <span class="m">${antes[id] ? (dif === 0 ? 'Igual que el mes anterior' : `${dif > 0 ? '▲' : '▼'} ${plata(Math.abs(dif))} vs mes anterior`) : 'Sin datos el mes anterior'}</span>
+    ${lim ? barra(uso, uso >= 100 ? '#ff6b8a' : uso >= 80 ? '#ffd075' : c.color) + `<span class="m ${uso >= 80 ? 'alerta' : ''}">${uso > 100 ? 'Te pasaste del límite por ' + plata(v - lim) : `${uso >= 80 ? 'Cerca del límite: ' : 'Límite: '}quedan ${plata(lim - v)}`}</span>` : ''}</span><span class="num">${plata(v)}</span></button>`;
+  }).join('') : '<div class="m">Sin movimientos en este mes</div>'}</div>`);
 }
 
 function filaMov(x) {
@@ -183,7 +195,9 @@ function vAjustes() {
 
 function pintar() {
   const v = {inicio: vInicio, movs: vMovs, metas: vMetas, pagos: vPagos, ajustes: vAjustes}[ui.tab];
-  $('#vista').innerHTML = v() + (ui.tab === 'inicio' || ui.tab === 'movs' ? `<div id="velo"></div><div id="acciones"><button class="g btn rosa" data-a="nuevo" data-v="gasto">− Gasto</button><button class="g btn t" data-a="nuevo" data-v="transfer" aria-label="Transferir entre monederos">⇄</button><button class="g btn verde" data-a="nuevo" data-v="ingreso">+ Ingreso</button></div>` : '');
+  const caja = $('#vista'), arriba = caja.dataset.tab === ui.tab ? caja.scrollTop : 0;
+  caja.innerHTML = v(); caja.dataset.tab = ui.tab; caja.scrollTop = arriba;
+  $('#acc').innerHTML = ui.tab === 'inicio' || ui.tab === 'movs' ? `<button class="menos" data-a="nuevo" data-v="gasto"><i>−</i>Gasto</button><button class="pasar" data-a="nuevo" data-v="transfer" aria-label="Transferir entre monederos"><i>⇄</i>Pasar</button><button class="mas" data-a="nuevo" data-v="ingreso"><i>+</i>Ingreso</button>` : '';
   $('#nav').innerHTML = [['inicio','🏠','Inicio'],['movs','🧾','Movimientos'],['metas','🐷','Metas'],['pagos','📅','Pagos'],['ajustes','⚙️','Ajustes']].map(([k, i, n]) => `<button class="${ui.tab === k ? 'sel' : ''}" data-a="tab" data-v="${k}"><i>${i}</i>${n}</button>`).join('');
 }
 
@@ -192,6 +206,7 @@ let hoja = {};
 function abrir(titulo, html, acciones = {}) {
   hoja = acciones;
   $('#hoja').innerHTML = `<div><div class="r"><h1>${titulo}</h1><button class="g x" data-a="cerrar" aria-label="Cerrar">✕</button></div>${html}</div>`;
+  $('#hoja').classList.remove('anotar');
   $('#hoja').hidden = false; $('#hoja').scrollTop = 0;
 }
 function cerrar() { $('#hoja').hidden = true; $('#hoja').innerHTML = ''; hoja = {}; }
@@ -220,15 +235,15 @@ function anotar(tipo, id) {
   const dibujar = () => {
     const t = x.tipo, titulo = (previo ? 'Editar ' : t === 'transfer' ? '' : 'Nuevo ') + (t === 'transfer' ? (previo ? 'transferencia' : 'Transferir') : t);
     const botones = (key) => `<div class="dos">${D.monederos.map(w => `<button class="g chip ${x[key] === w.id ? 'sel' : ''}" data-a="wm" data-k="${key}" data-v="${esc(w.id)}">${esc(w.nombre)}</button>`).join('')}</div>`;
-    const arriba = $('#hoja').scrollTop;
-    abrir(titulo, `<div class="g monto"><div class="m">Monto</div><div class="grande ${t === 'ingreso' ? 'verde' : t === 'gasto' ? 'rosa' : ''}" id="monto">${plata(x.monto)}</div></div>
+    const arriba = $('#hoja .cats') ? $('#hoja .cats').scrollTop : 0;
+    abrir(titulo, `<div class="g monto r"><div class="m">Monto</div><div class="grande ${t === 'ingreso' ? 'verde' : t === 'gasto' ? 'rosa' : ''}" id="monto">${plata(x.monto)}</div></div>
     <div class="m">${t === 'ingreso' ? 'Entra en' : t === 'gasto' ? 'Sale de' : 'Desde'}</div>${botones('mon')}
     ${t === 'transfer' ? `<div class="m">Hacia</div>${botones('destino')}` : `<div class="m">${t === 'ingreso' ? 'De dónde viene' : 'Categoría'}</div><div class="cats">${D.categorias.filter(c => c.tipo === t).map(c => `<button class="g ${x.cat === c.id ? 'sel' : ''}" data-a="elegir" data-v="${esc(c.id)}"><i>${esc(c.emo)}</i>${esc(c.nombre)}</button>`).join('')}<button class="g" data-a="crear"><i>＋</i>Crear</button></div>`}
     <div class="dos"><input type="date" id="fecha" value="${x.fecha}" aria-label="Fecha"><input id="nota" placeholder="Nota (opcional)" maxlength="60" value="${esc(x.nota)}"></div>
     <div class="g teclas">${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k => `<button data-a="tecla" data-v="${k}">${k}</button>`).join('')}</div>
-    <button class="btn prin guardar" data-a="ok">Guardar</button>
-    ${previo ? `<button class="g btn rosa" data-a="borrar">Borrar</button>` : ''}`, acc);
-    $('#hoja').scrollTop = arriba;
+    <div class="r pie">${previo ? `<button class="g btn rosa" data-a="borrar">Borrar</button>` : ''}<button class="btn prin" data-a="ok">Guardar</button></div>`, acc);
+    $('#hoja').classList.add('anotar');
+    if ($('#hoja .cats')) $('#hoja .cats').scrollTop = arriba;
   };
   const leer = () => { x.nota = $('#nota').value.trim(); x.fecha = $('#fecha').value || x.fecha; };
   const acc = {
@@ -396,19 +411,22 @@ function importar() {
 
 /* ---------- eventos ---------- */
 const globales = {
-  tab: v => { ui.tab = v; pintar(); scrollTo(0, 0); },
+  tab: v => { ui.tab = v; cerrar(); pintar(); $('#vista').scrollTop = 0; },
   mes: v => { ui.mes = moverMes(ui.mes, +v); pintar(); },
   filtro: v => { ui.mon = ui.mon === v ? '' : v; pintar(); },
   tipo: v => { ui.tipo = v; pintar(); },
-  nuevo: v => anotar(v), editar: v => anotar(null, v), detalle,
+  nuevo: v => anotar(v), editar: v => anotar(null, v), detalle, resumen,
   meta: editarMeta, aporte: v => aportar(v, 1), retiro: v => aportar(v, -1),
   fijo: editarFijo, pagar, deuda: v => editarDeuda(v), nuevadeuda: v => editarDeuda(null, v), saldar,
   categoria: v => editarCat(v), nuevacat: v => editarCat(null, v), monedero: editarMonedero,
-  exportar, importar
+  exportar, importar,
+  actualizar: () => { if (!swNuevo) return; acepto = true; swNuevo.postMessage('actualizar'); },
+  despues: () => { $('#nueva').hidden = true; }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a;
+  if (a === 'actualizar' || a === 'despues') return globales[a]();
   if (a === 'cerrar') return hoja.cerrar ? hoja.cerrar() : cerrar();
   if (!$('#hoja').hidden && hoja[a]) return hoja[a](b);
   if (globales[a]) globales[a](b.dataset.v);
@@ -422,6 +440,25 @@ document.addEventListener('visibilitychange', () => {
   if ($('#hoja').hidden) pintar();
 });
 
+// pantalla fija: sin zoom con dos dedos
+['gesturestart','gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), {passive: false}));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, {passive: false});
+
 pintar();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+/* ---------- nuevas versiones ---------- */
+let swNuevo = null, acepto = false;
+function ofrecer(sw) { swNuevo = sw; $('#nueva').hidden = false; }
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => {
+    const revisar = () => { if (reg.waiting && navigator.serviceWorker.controller) ofrecer(reg.waiting); };
+    revisar();
+    const seguir = sw => sw && sw.addEventListener('statechange', () => { if (sw.state === 'installed') revisar(); });
+    seguir(reg.installing);
+    reg.addEventListener('updatefound', () => seguir(reg.installing));
+    const buscar = () => reg.update().catch(() => {});
+    buscar();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { revisar(); buscar(); } });
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (acepto) location.reload(); });
+}
