@@ -54,6 +54,7 @@ function completar(d) {
   if (!Array.isArray(d.creditos)) d.creditos = [];
   // apartado de dinero que se administra: solo para quien ya tenía el monedero de su emprendimiento original
   if (d.auto === undefined && d.monederos.some(w => w.id === 'trainer')) d.auto = {persona: '', semanal: 0, cuota: 0, gas: 0, movs: []};
+  if (d.dolares && !d.dolares.sumas) d.dolares.sumas = [];
   const prestados = new Set(d.compras.filter(c => c.persona).flatMap(c => [...Object.values(c.pagos), ...Object.values(c.cobros)]));
   d.movimientos.forEach(x => { if (prestados.has(x.id)) x.ajeno = true; });
   return d;
@@ -858,12 +859,11 @@ const campoDec = (et, name, val) => campo(et, name, val ? numero(val).replace(/\
 const comprasUsd = () => D.movimientos.filter(x => x.tipo === 'ahorro');
 const cobradoUsd = p => centavos(suma(p.pagos, x => x.usd));
 const pendienteUsd = p => centavos(p.usd - cobradoUsd(p));
-const ahorroUsd = () => centavos(D.dolares.inicial + suma(comprasUsd(), x => x.usd) + suma(D.dolares.deben, cobradoUsd));
+const ahorroUsd = () => centavos(D.dolares.inicial + suma(comprasUsd(), x => x.usd) + suma(D.dolares.sumas, x => x.usd) + suma(D.dolares.deben, cobradoUsd));
 
 function vDolares() {
   const d = D.dolares;
-  // solo se ofrece a quien tiene los apartados personales; en una app nueva no aparece
-  if (!d) return D.auto === undefined ? '' : '<button class="g caja r" data-a="dolares" style="text-align:left"><span><b>💵 Ahorro en dólares</b><br><span class="m">Toca para empezar</span></span><span>›</span></button>';
+  if (!d) return '<button class="g caja r" data-a="dolares" style="text-align:left"><span><b>💵 Ahorro en dólares</b><br><span class="m">Toca para empezar</span></span><span>›</span></button>';
   const tengo = ahorroUsd(), p = Math.floor(tengo * 100 / d.meta);
   const deben = d.deben.filter(x => pendienteUsd(x) > 0), porCobrar = centavos(suma(deben, pendienteUsd));
   const falta = centavos(d.meta - tengo - porCobrar), vencida = d.fecha && d.fecha < hoy();
@@ -872,21 +872,24 @@ function vDolares() {
   if (tengo >= d.meta) plan = '<div class="verde">🎉 Meta cumplida</div>';
   else if (falta <= 0) plan = '<div class="verde">Cuando te paguen llegas a tu meta</div>';
   else plan = `<div class="r alerta"><span>${vencida ? 'La fecha ya pasó, te falta' : 'Te falta comprar' + (d.fecha ? ' antes del ' + fechaCorta(d.fecha) : '')}</span><b>${dolar(falta)}</b></div>${!vencida && meses > 1 ? `<div class="m">Son ${dolar(Math.ceil(falta / meses))} por mes</div>` : ''}`;
-  const historial = [...comprasUsd().map(x => ({...x, quien: ''})), ...d.deben.flatMap(x => x.pagos.map(g => ({...g, quien: x.persona, deuda: x.id})))].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const historial = [
+    ...comprasUsd().map(x => ({...x, accion: 'editar', titulo: 'Compraste', detalle: plata(x.monto)})),
+    ...d.sumas.map(x => ({...x, accion: 'sumausd', titulo: 'Sumaste', detalle: x.nota})),
+    ...d.deben.flatMap(x => x.pagos.map(g => ({...g, id: x.id, accion: 'dedolar', titulo: x.persona + ' te pagó', detalle: ''})))].sort((a, b) => b.fecha.localeCompare(a.fecha));
   return `<div class="g caja col dolares"><button class="r" data-a="dolares" style="text-align:left"><span><b>💵 Ahorro en dólares</b><br><span class="m">${dolar(tengo)} de ${dolar(d.meta)} · editar</span></span><b style="font-size:23px">${p}%</b></button>${barra(p, 'linear-gradient(90deg,#8b5cf6,#ff85b0)')}
     ${deben.map(x => `<div class="fila"><span style="font-size:20px">👤</span><button class="txt" data-a="dedolar" data-v="${esc(x.id)}" style="text-align:left"><span><b>${esc(x.persona)} te debe</b></span>${x.pagos.length ? `<span class="m">de ${dolar(x.usd)}</span>` : ''}</button><b class="num">${dolar(pendienteUsd(x))}</b><button class="g mini" data-a="cobrarusd" data-v="${esc(x.id)}">Cobrar</button></div>`).join('')}
     ${porCobrar && tengo < d.meta ? `<div class="r"><span>Cuando te paguen</span><b>${dolar(centavos(tengo + porCobrar))}</b></div>` : ''}${plan}
-    <button class="btn prin" data-a="comprausd">Compré dólares</button><button class="g btn mini" data-a="dedolar">+ Me deben dólares</button>
-    ${historial.map(x => `<button class="fila" data-a="${x.quien ? 'dedolar' : 'editar'}" data-v="${esc(x.quien ? x.deuda : x.id)}"><span class="txt"><span>${x.quien ? esc(x.quien) + ' te pagó' : 'Compraste'}</span><span class="m">${fechaCorta(x.fecha)}${x.quien ? '' : ' · ' + plata(x.monto)}</span></span><b class="num verde">+${dolar(x.usd)}</b></button>`).join('')}</div>`;
+    <button class="btn prin" data-a="comprausd">Compré dólares</button><button class="g btn mini" data-a="sumausd">+ Sumé dólares (sin usar pesos)</button><button class="g btn mini" data-a="dedolar">+ Me deben dólares</button>
+    ${historial.map(x => `<button class="fila" data-a="${x.accion}" data-v="${esc(x.id)}"><span class="txt"><span>${esc(x.titulo)}</span><span class="m">${fechaCorta(x.fecha)}${x.detalle ? ' · ' + esc(x.detalle) : ''}</span></span><b class="num verde">+${dolar(x.usd)}</b></button>`).join('')}</div>`;
 }
 
 function editarDolares() {
   const d = D.dolares || {inicial: 0, meta: 0, fecha: hoy().slice(0, 4) + '-12-31'};
   formulario(D.dolares ? 'Editar ahorro' : '💵 Ahorro en dólares',
-    campoDec(D.dolares ? 'Saldo inicial en dólares (sin tus compras ni cobros)' : 'Cuántos dólares tienes hoy', 'inicial', d.inicial) + campoDec('Meta en dólares', 'meta', d.meta) + campo('Para cuándo', 'fecha', d.fecha, 'type="date"'),
+    campoDec(D.dolares ? 'Saldo inicial en dólares (sin lo que sumaste después)' : 'Cuántos dólares tienes hoy', 'inicial', d.inicial) + campoDec('Meta en dólares', 'meta', d.meta) + campo('Para cuándo', 'fecha', d.fecha, 'type="date"'),
     v => {
       if (!decimal(v.meta)) return aviso('Escribe tu meta');
-      D.dolares = {deben: [], ...D.dolares, inicial: decimal(v.inicial), meta: decimal(v.meta), fecha: v.fecha};
+      D.dolares = {deben: [], sumas: [], ...D.dolares, inicial: decimal(v.inicial), meta: decimal(v.meta), fecha: v.fecha};
       listo('Guardado');
     });
 }
@@ -906,6 +909,20 @@ function compraUsd(id) {
     },
     previo ? () => { D.movimientos = D.movimientos.filter(m => m.id !== id); listo('Compra borrada. Los pesos volvieron al monedero'); } : null);
   vistaPrevia();
+}
+
+// dólares que llegan sin cambiar pesos: un pago, un regalo, ahorros que ya tenías
+function sumarUsd(id) {
+  const previo = D.dolares.sumas.find(x => x.id === id), x = previo || {usd: 0, nota: '', fecha: hoy()};
+  formulario(previo ? 'Editar dólares sumados' : '💵 Sumé dólares',
+    campoDec('Cuántos dólares', 'usd', x.usd) + campo('De dónde vienen (opcional)', 'nota', x.nota, 'maxlength="40"') + campo('Fecha', 'fecha', x.fecha, 'type="date" required') + '<div class="m">Se suman a tu ahorro en dólares. No toca tus pesos</div>',
+    v => {
+      const usd = decimal(v.usd); if (!usd) return aviso('Escribe cuántos dólares');
+      const n = {usd, nota: v.nota.trim(), fecha: v.fecha};
+      if (previo) Object.assign(previo, n); else D.dolares.sumas.push({id: uid(), ...n});
+      listo(previo ? 'Guardado' : `Sumaste ${dolar(usd)}`);
+    },
+    previo ? () => { D.dolares.sumas = D.dolares.sumas.filter(s => s.id !== id); listo('Borrado'); } : null);
 }
 
 function editarDeudaUsd(id) {
@@ -946,7 +963,7 @@ const globales = {
   fijo: editarFijo, pagar, deuda: v => editarDeuda(v), nuevadeuda: v => editarDeuda(null, v), saldar,
   categoria: v => editarCat(v), nuevacat: v => editarCat(null, v), monedero: editarMonedero,
   exportar, importar,
-  dolares: editarDolares, comprausd: () => compraUsd(), dedolar: v => editarDeudaUsd(v), cobrarusd: cobrarUsd,
+  dolares: editarDolares, comprausd: () => compraUsd(), sumausd: sumarUsd, dedolar: v => editarDeudaUsd(v), cobrarusd: cobrarUsd,
   nuevacompra: () => editarCompra(), compra: v => editarCompra(v), tarjeta: editarTarjeta,
   pagarcuota: v => cuotaToque(v, false), cobrarcuota: v => cuotaToque(v, true), pagarresumen: pagarResumen, cobrarpersona: cobrarPersona,
   mest: v => { ui.mesT = moverMes(ui.mesT, +v); pintar(); }, vistat: v => { ui.vistaT = v; pintar(); },
