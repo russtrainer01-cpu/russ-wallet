@@ -397,28 +397,30 @@ function editarSemanal(id) {
       listo('Guardado');
     }, w ? () => { D.semanales = D.semanales.filter(k => k.id !== id); listo('Borrado. Lo ya pagado sigue en el historial'); } : null);
 }
+// hojas cortas: solo el monto que corresponde y, si hay más de uno, el monedero
+const elegirMon = et => enPesos().length > 1 ? `<label>${et}<select name="mon">${opciones(enPesos(), ui.mon)}</select></label>` : `<input type="hidden" name="mon" value="${esc(enPesos()[0].id)}">`;
 function sempagar(v) {
   const [id, f] = v.split('|'), w = D.semanales.find(w => w.id === id);
   if (semPagado(w, f)) return anotar('gasto', w.pagos[f].find(movPor));
-  formulario(`Pagar ${esc(w.nombre)}`, `<div class="g caja">Semana del ${fechaCorta(f)}${w.persona ? `<div class="m">Tu gasto ${plata(w.monto - w.parte)} · La parte de ${esc(w.persona)} (${plata(w.parte)}) no cuenta en tus números</div>` : ''}</div>` +
-    dinero('Monto total', 'monto', w.monto) + `<label>Sale de<select name="mon">${opciones(enPesos(), ui.mon)}</select></label>` + campo('Fecha', 'fecha', hoy(), 'type="date" required'),
+  const parte = w.persona ? w.parte : 0;
+  formulario(`Pagar a ${esc(w.nombre)}`, `<div class="m">${fechaCorta(f)}${parte ? ` · ${esc(w.persona)} pone ${plata(parte)}` : ''}</div>` +
+    dinero(parte ? 'Tu parte' : 'Monto', 'monto', w.monto - parte) + elegirMon('Sale de'),
     d => {
-      const total = num(d.monto), ajena = Math.min(w.parte, total), propia = total - ajena;
-      if (!total || !d.fecha) return aviso('Completa el monto y la fecha');
-      w.pagos[f] = [[propia, false], [ajena, true]].filter(([n]) => n).map(([n, ajeno], i) => { const mid = uid(); D.movimientos.push({id: mid, ajeno, creado: Date.now() + i, tipo: 'gasto', monto: n, mon: d.mon, cat: w.cat, fecha: d.fecha, nota: `${w.nombre}${ajeno ? ' · parte de ' + w.persona : ''}`}); return mid; });
+      const propia = num(d.monto), fecha = hoy();
+      if (!propia && !parte) return aviso('Escribe el monto');
+      w.pagos[f] = [[propia, false], [parte, true]].filter(([n]) => n).map(([n, ajeno], i) => { const mid = uid(); D.movimientos.push({id: mid, ajeno, creado: Date.now() + i, tipo: 'gasto', monto: n, mon: d.mon, cat: w.cat, fecha, nota: `${w.nombre}${ajeno ? ' · parte de ' + w.persona : ''}`}); return mid; });
       listo('Pago registrado');
-    }, null, 'Marcar como pagado');
+    }, null, 'Pagar');
 }
 function semcobrar(v) {
   const [id, f] = v.split('|'), w = D.semanales.find(w => w.id === id);
   if (semCobrado(w, f)) return anotar('ingreso', w.cobros[f]);
-  formulario(`Cobrar a ${esc(w.persona)}`, `<div class="g caja">${esc(w.nombre)} · semana del ${fechaCorta(f)}<div class="m">No cambia tu saldo ni tus ingresos</div></div>` +
-    dinero('Monto', 'monto', w.parte) + `<label>Entra en<select name="mon">${opciones(enPesos(), ui.mon)}</select></label>` + campo('Fecha', 'fecha', hoy(), 'type="date" required'),
+  formulario(`Cobrar a ${esc(w.persona)}`, `<div class="m">${esc(w.nombre)} · ${fechaCorta(f)}</div>` + dinero('Su parte', 'monto', w.parte) + elegirMon('Entra en'),
     d => {
-      if (!num(d.monto) || !d.fecha) return aviso('Completa el monto y la fecha');
-      const mid = uid(); D.movimientos.push({id: mid, ajeno: true, creado: Date.now(), tipo: 'ingreso', monto: num(d.monto), mon: d.mon, cat: categoriaFija('cobrotarjeta', 'ingreso', 'Cobro a otros', '🤝', '#8ff0cf'), fecha: d.fecha, nota: `${w.persona} · ${w.nombre}`});
+      if (!num(d.monto)) return aviso('Escribe el monto');
+      const mid = uid(); D.movimientos.push({id: mid, ajeno: true, creado: Date.now(), tipo: 'ingreso', monto: num(d.monto), mon: d.mon, cat: categoriaFija('cobrotarjeta', 'ingreso', 'Cobro a otros', '🤝', '#8ff0cf'), fecha: hoy(), nota: `${w.persona} · ${w.nombre}`});
       w.cobros[f] = mid; listo('Cobro registrado');
-    }, null, 'Registrar cobro');
+    }, null, 'Cobrar');
 }
 
 /* ---------- créditos que cubren otras personas ---------- */
