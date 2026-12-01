@@ -129,3 +129,8 @@ form .dos{align-items:end}
 #vista .caja>button.r{background:none;border:0;padding:0;width:100%;text-align:left;gap:8px}
 
 .ahorro{color:#5ee6a8}
+/* iPhone con la app instalada: "100%" queda corto por el alto de la barra de estado y deja una franja abajo; 100vh sí llega al borde */
+@supports (-webkit-touch-callout:none){@media (display-mode:standalone) and (orientation:portrait){
+ html,body{height:100vh}
+ body,#fondo,#hoja{bottom:auto;height:100vh}
+}}
