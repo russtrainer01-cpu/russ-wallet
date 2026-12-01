@@ -264,9 +264,11 @@ function autoSemana() {
   const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
   const lunes = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; d.setDate(d.getDate() + 6);
   const domingo = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  return suma(D.auto.movs.filter(x => x.tipo === 'entra' && x.fecha >= lunes && x.fecha <= domingo));
+  // el alquiler semanal es solo de la primera persona
+  return suma(D.auto.movs.filter(x => x.tipo === 'entra' && x.de !== 'otra' && x.fecha >= lunes && x.fecha <= domingo));
 }
-const autoNombre = x => x.tipo === 'entra' ? `${D.auto.persona} transfirió` : AUTO_TIPOS[x.tipo][1];
+const autoQuien = de => de === 'otra' ? D.auto.otra : D.auto.persona;
+const autoNombre = x => x.tipo === 'entra' ? `${autoQuien(x.de)} transfirió` : AUTO_TIPOS[x.tipo][1];
 
 function vAuto() {
   const a = D.auto, n = autoSaldo(), sem = autoSemana();
@@ -274,26 +276,36 @@ function vAuto() {
   const falta = a.semanal - sem;
   return `<h1>🚗 Auto</h1>
   <div class="g caja"><div class="m">${n < 0 ? 'Pagaste de más' : 'Guardado para pagar'}</div><div class="grande">${plata(Math.abs(n))}</div><div class="m">Dinero que administras · no cuenta en tus números</div></div>
-  <div class="g caja">${!sem ? '<span class="alerta">⚠️ Esta semana todavía no anotaste transferencia</span>' : `Esta semana entró <b>${plata(sem)}</b>${a.semanal ? falta > 0 ? ` · faltan <b class="alerta">${plata(falta)}</b>` : ' · <span class="verde">completo ✓</span>' : ''}`}</div>
+  <div class="g caja">${!sem ? '<span class="alerta">⚠️ Esta semana todavía no anotaste transferencia</span>' : `Esta semana ${a.otra ? esc(a.persona) + ' puso' : 'entró'} <b>${plata(sem)}</b>${a.semanal ? falta > 0 ? ` · faltan <b class="alerta">${plata(falta)}</b>` : ' · <span class="verde">completo ✓</span>' : ''}`}</div>
   <button class="btn prin autoentra" data-a="automov" data-v="entra">+ ${esc(a.persona)} transfirió</button>
+  ${a.otra ? `<button class="btn prin autoentra" data-a="autootra">+ ${esc(a.otra)} transfirió</button>` : ''}
   <div class="dos"><button class="g btn" data-a="automov" data-v="cuota">Pagar cuota</button>${creditoAuto() ? '<button class="g btn" data-a="vercredito">Ver préstamo gas</button>' : '<button class="g btn" data-a="automov" data-v="gas">Pagar gas</button>'}</div>
   ${a.movs.length ? `<h2>Movimientos</h2><div class="g caja col">${ordenados(a.movs).map(x => `<button class="fila" data-a="autoeditar" data-v="${esc(x.id)}"><span style="font-size:20px">${AUTO_TIPOS[x.tipo][0]}</span><span class="txt"><span>${esc(autoNombre(x))}</span><span class="m">${fechaCorta(x.fecha)}${x.nota ? ' · ' + esc(x.nota) : ''}</span></span><b class="num ${x.tipo === 'entra' ? 'verde' : 'rosa'}">${x.tipo === 'entra' ? '+' : '−'}${plata(x.monto)}</b></button>`).join('')}</div>` : ''}
   <button class="g btn mini" data-a="autoconf">✏️ Nombre y montos habituales</button>`;
 }
 
-function autoMov(tipo, id) {
+function autoMov(tipo, id, de) {
   const a = D.auto, previo = a.movs.find(x => x.id === id);
-  const sugerido = tipo === 'entra' ? Math.max(0, a.semanal - autoSemana()) : a[tipo];
-  const x = previo || {tipo, monto: sugerido, fecha: hoy(), nota: ''};
+  const sugerido = tipo !== 'entra' ? a[tipo] : de === 'otra' ? 0 : Math.max(0, a.semanal - autoSemana());
+  const x = previo || {tipo, monto: sugerido, fecha: hoy(), nota: '', de};
+  const otra = x.de === 'otra';
   // parte de la transferencia que cubre el crédito de ese mes
   const cr = x.tipo !== 'entra' ? null : (previo && previo.cred && credito(previo.cred)) || creditoAuto();
-  const gk = cr ? (previo && previo.gk) || cuotaActual(cr) : 0, p = cr && cr.aportes.find(p => p.auto);
-  const sugGas = p ? previo ? previo.gas || 0 : Math.max(0, Math.min(p.semanal || p.monto, p.monto - recibido(cr, gk, p), x.monto || Infinity)) : 0;
-  formulario(autoNombre(x), dinero('Monto', 'monto', x.monto) + (p ? campo(`De esto, para ${esc(cr.nombre)} (cuota ${gk}; faltan ${plata(Math.max(0, p.monto - recibido(cr, gk, p)))})`, 'gas', sugGas, 'inputmode="numeric"') : '') + campo('Fecha', 'fecha', x.fecha, 'type="date" required') + campo('Nota (opcional)', 'nota', x.nota, 'maxlength="60"'),
+  const gk = cr ? (previo && previo.gk) || cuotaActual(cr) : 0, p = cr && slotDe(cr, x);
+  // lo de la otra persona se deja vacío: cubre lo que falte de su parte
+  const sugGas = !p ? 0 : previo ? previo.gas || 0 : otra ? '' : Math.max(0, Math.min(p.semanal || p.monto, p.monto - recibido(cr, gk, p), x.monto || Infinity));
+  const quienes = previo && x.tipo === 'entra' && a.otra ? `<label>Quién transfirió<select name="de">${opciones([{id: 'persona', nombre: a.persona}, {id: 'otra', nombre: a.otra}], otra ? 'otra' : 'persona')}</select></label>` : '';
+  formulario(esc(autoNombre(x)), quienes + dinero('Monto', 'monto', x.monto) + (p ? campo(`De esto, para ${esc(cr.nombre)} (cuota ${gk}; faltan ${plata(Math.max(0, p.monto - recibido(cr, gk, p)))}${otra && !previo ? '; vacío = lo que falte' : ''})`, 'gas', sugGas, 'inputmode="numeric"') : '') + campo('Fecha', 'fecha', x.fecha, 'type="date" required') + campo('Nota (opcional)', 'nota', x.nota, 'maxlength="60"'),
     v => {
       if (!num(v.monto) || !v.fecha) return aviso('Completa el monto y la fecha');
       const d = {monto: num(v.monto), fecha: v.fecha, nota: v.nota.trim()};
-      if (p) { if (num(v.gas) > d.monto) return aviso('La parte del préstamo supera el monto'); Object.assign(d, {gas: num(v.gas), gk, cred: cr.id}); }
+      if (x.tipo === 'entra') d.de = (v.de || x.de) === 'otra' ? 'otra' : '';
+      if (p) {
+        const auto = v.gas === '' && d.de === 'otra' && !previo;
+        const gas = auto ? Math.max(0, Math.min(d.monto, p.monto - recibido(cr, gk, p))) : num(v.gas);
+        if (gas > d.monto) return aviso('La parte del préstamo supera el monto');
+        Object.assign(d, {gas, gk, cred: cr.id});
+      }
       if (previo) Object.assign(previo, d); else a.movs.push({id: uid(), creado: Date.now(), tipo: x.tipo, ...d});
       listo('Guardado');
     },
@@ -301,9 +313,15 @@ function autoMov(tipo, id) {
 }
 function autoConf() {
   const a = D.auto;
-  formulario('Datos del auto', campo('¿Quién te transfiere?', 'persona', a.persona, 'required maxlength="20"') +
+  formulario('Datos del auto', campo('¿Quién te paga el alquiler?', 'persona', a.persona, 'required maxlength="20"') + campo('Otra persona que te transfiere (opcional)', 'otra', a.otra || '', 'maxlength="20"') +
     dinero('Cuánto debe entrar por semana (opcional)', 'semanal', a.semanal) + dinero('Pago habitual de la cuota (opcional)', 'cuota', a.cuota) + dinero('Pago habitual del gas (opcional)', 'gas', a.gas),
-    v => { if (!v.persona.trim()) return aviso('Escribe un nombre'); Object.assign(a, {persona: v.persona.trim(), semanal: num(v.semanal), cuota: num(v.cuota), gas: num(v.gas)}); listo('Guardado'); });
+    v => {
+      const otra = v.otra.trim();
+      if (!v.persona.trim()) return aviso('Escribe un nombre');
+      if (otra === v.persona.trim()) return aviso('Escribe dos nombres distintos');
+      if (!otra && a.movs.some(m => m.de === 'otra')) return aviso('Hay transferencias de esa persona. Cámbialas antes de quitarla');
+      Object.assign(a, {otra, persona: v.persona.trim(), semanal: num(v.semanal), cuota: num(v.cuota), gas: num(v.gas)}); listo('Guardado');
+    });
 }
 
 /* ---------- vencimientos y avisos de quien te debe ---------- */
@@ -409,15 +427,16 @@ const mesesEntre = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + +b.slice(5
 const vencCred = (c, k) => { const m = moverMes(c.primer, k - c.desde); return `${m}-${pad(Math.min(c.dia, +finDeMes(m).slice(8)))}`; };
 // la cuota que se está juntando: la primera sin pagar
 const cuotaActual = c => { for (let k = c.desde; k <= c.total; k++) if (!c.pagos[k]) return k; return 0; };
-const porAuto = (c, k) => D.auto ? suma(D.auto.movs.filter(x => x.cred === c.id && x.gk === k && x.tipo === 'entra'), x => x.gas || 0) : 0;
-const recibido = (c, k, p) => suma(c.recibos.filter(r => r.k === k && r.persona === p.persona)) + (p.auto ? porAuto(c, k) : 0);
+const slotDe = (c, x) => c.aportes.find(p => x.de === 'otra' ? !p.auto : p.auto);
+const porAuto = (c, k, p) => D.auto ? suma(D.auto.movs.filter(x => x.cred === c.id && x.gk === k && x.tipo === 'entra' && (!p || slotDe(c, x) === p)), x => x.gas || 0) : 0;
+const recibido = (c, k, p) => suma(c.recibos.filter(r => r.k === k && r.persona === p.persona)) + porAuto(c, k, p);
 const creditoAuto = () => D.auto && D.creditos.find(c => cuotaActual(c) && c.aportes.some(p => p.auto));
 
 function tarjetaCredito(c, k) {
   const pago = c.pagos[k], junto = suma(c.aportes, p => recibido(c, k, p));
   return `<div class="g caja col tarj" style="border-left:5px solid #00b1ea"><button class="r" data-a="credito" data-v="${esc(c.id)}"><b>🏦 ${esc(c.nombre)}</b><span>Cuota ${k} de ${c.total} ›</span></button>
   <div class="r"><span class="m">Vence el ${fechaCorta(vencCred(c, k))}</span><b>${plata(c.cuota)}</b></div>
-  ${c.aportes.map((p, i) => { const r = recibido(c, k, p), falta = p.monto - r; return `<div class="fila"><span class="txt"><span>${esc(p.persona)}: ${plata(r)} de ${plata(p.monto)}</span><span class="m ${falta > 0 && !pago ? 'alerta' : 'verde'}">${falta > 0 ? 'faltan ' + plata(falta) : 'completo ✓'}${p.auto ? ' · se suma desde Auto' : ''}</span></span>${!pago && falta > 0 && k === cuotaActual(c) ? `<button class="g mini" data-a="credaporte" data-v="${esc(c.id)}|${i}">+ Transfirió</button>` : ''}</div>`; }).join('')}
+  ${c.aportes.map((p, i) => { const r = recibido(c, k, p), falta = p.monto - r; return `<div class="fila"><span class="txt"><span>${esc(p.persona)}: ${plata(r)} de ${plata(p.monto)}</span><span class="m ${falta > 0 && !pago ? 'alerta' : 'verde'}">${falta > 0 ? 'faltan ' + plata(falta) : 'completo ✓'}${p.auto || (D.auto && D.auto.otra) ? ' · se suma desde Auto' : ''}</span></span>${!pago && falta > 0 && k === cuotaActual(c) ? `<button class="g mini" data-a="credaporte" data-v="${esc(c.id)}|${i}">+ Transfirió</button>` : ''}</div>`; }).join('')}
   ${c.recibos.filter(r => r.k === k).map(r => `<button class="m venc" data-a="credrecibo" data-v="${esc(c.id)}|${esc(r.id)}">${esc(r.persona)} · ${plata(r.monto)} el ${fechaCorta(r.fecha)} ✏️</button>`).join('')}
   ${pago ? `<button class="g mini listo" data-a="credpagar" data-v="${esc(c.id)}|${k}">✓ Cuota pagada el ${fechaCorta(pago.fecha)}</button>` : k === cuotaActual(c) ? `<button class="btn prin mini" data-a="credpagar" data-v="${esc(c.id)}|${k}">Marcar cuota pagada${junto < c.cuota ? ' (faltan ' + plata(c.cuota - junto) + ')' : ''}</button>` : ''}</div>`;
 }
@@ -425,7 +444,7 @@ function vCreditos(m) {
   return D.creditos.map(c => { const k = c.desde + mesesEntre(c.primer, m); return k >= c.desde && k <= c.total ? tarjetaCredito(c, k) : ''; }).join('') + '<button class="g btn mini" data-a="credito">+ Agregar crédito que cubren otros</button>';
 }
 function editarCredito(id) {
-  const c = credito(id), a = c ? c.aportes[0] : {persona: D.auto ? D.auto.persona : '', monto: 0, auto: !!(D.auto && D.auto.persona), semanal: D.auto ? D.auto.gas : 0}, b = c && c.aportes[1];
+  const c = credito(id), a = c ? c.aportes[0] : {persona: D.auto ? D.auto.persona : '', monto: 0, auto: !!(D.auto && D.auto.persona), semanal: D.auto ? D.auto.gas : 0}, b = c ? c.aportes[1] : {persona: (D.auto && D.auto.otra) || ''};
   formulario(c ? 'Editar crédito' : 'Nuevo crédito', campo('Nombre', 'nombre', c ? c.nombre : 'Créditos Mercado Pago', 'required maxlength="30"') + dinero('Monto de la cuota', 'cuota', c && c.cuota) +
     `<div class="dos">${campo('Cuota actual', 'desde', c ? c.desde : 1, 'type="number" min="1" max="120" required')}${campo('De un total de', 'total', c ? c.total : '', 'type="number" min="1" max="120" required')}</div>` +
     campo('Vence la cuota actual', 'fecha', c ? vencCred(c, c.desde) : '', 'type="date" required') +
@@ -439,10 +458,12 @@ function editarCredito(id) {
       if (m1 > cuota) return aviso('Esa persona pone más que la cuota');
       if (m1 < cuota && !p2) return aviso('Escribe quién pone el resto');
       if (p1 === p2) return aviso('Escribe dos nombres distintos');
-      if (c && (c.recibos.length || Object.keys(c.pagos).length || (D.auto && D.auto.movs.some(x => x.cred === c.id))) && (desde !== c.desde || p1 !== c.aportes[0].persona || (c.aportes[1] && p2 !== c.aportes[1].persona))) return aviso('Ya hay registros: no cambies la cuota inicial ni los nombres');
+      if (c && (c.recibos.length || Object.keys(c.pagos).length || (D.auto && D.auto.movs.some(x => x.cred === c.id))) && (desde !== c.desde || (c.aportes[1] && m1 >= cuota))) return aviso('Ya hay registros: no cambies la cuota inicial ni quites personas');
       const aportes = [{persona: p1, monto: m1, auto: v.auto === 'si', semanal: num(v.semanal || 0)}];
       if (m1 < cuota) aportes.push({persona: p2, monto: cuota - m1, auto: false});
       const d = {nombre: v.nombre.trim(), cuota, desde, total, primer: mesDe(v.fecha), dia: +v.fecha.slice(8), aportes};
+      // si cambia un nombre, lo ya anotado sigue siendo de esa persona
+      if (c) c.recibos.forEach(r => { const i = c.aportes.findIndex(p => p.persona === r.persona); if (aportes[i]) r.persona = aportes[i].persona; });
       if (c) Object.assign(c, d); else D.creditos.push({id: uid(), recibos: [], pagos: {}, ...d});
       ui.tab = 'tarjetas'; ui.vistaT = 'tarjeta'; ui.mesT = d.primer; listo('Crédito guardado');
     }, c ? () => { D.creditos = D.creditos.filter(k => k.id !== id); listo('Crédito borrado'); } : null);
@@ -450,6 +471,7 @@ function editarCredito(id) {
 function credaporte(v) {
   const [id, i] = v.split('|'), c = credito(id), p = c.aportes[+i], k = cuotaActual(c);
   if (p.auto && D.auto) return autoMov('entra');
+  if (D.auto && D.auto.otra && creditoAuto() === c) return autoMov('entra', null, 'otra');
   formulario(`${esc(p.persona)} transfirió`, dinero('Monto', 'monto', Math.max(0, p.monto - recibido(c, k, p))) + campo('Fecha', 'fecha', hoy(), 'type="date" required'),
     d => { if (!num(d.monto) || !d.fecha) return aviso('Completa el monto y la fecha'); c.recibos.push({id: uid(), k, persona: p.persona, monto: num(d.monto), fecha: d.fecha}); listo('Guardado'); });
 }
@@ -998,6 +1020,7 @@ const globales = {
   pagarcuota: v => cuotaToque(v, false), cobrarcuota: v => cuotaToque(v, true), pagarresumen: pagarResumen, cobrarpersona: cobrarPersona,
   mest: v => { ui.mesT = moverMes(ui.mesT, +v); pintar(); }, vistat: v => { ui.vistaT = v; pintar(); },
   auto: () => { ui.tab = 'auto'; pintar(); }, automov: autoMov, autoconf: autoConf,
+  autootra: () => autoMov('entra', null, 'otra'),
   autoeditar: id => autoMov(D.auto.movs.find(x => x.id === id).tipo, id),
   porvencer: verPorVencer, vence: editarVence,
   semanal: editarSemanal, sempagar, semcobrar, credito: editarCredito, credaporte, credrecibo, credpagar,
