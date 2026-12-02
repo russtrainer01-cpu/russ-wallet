@@ -155,29 +155,34 @@ function vInicio() {
   const visibles = cats.map((c, i) => [...c, i]).filter(([id], i) => i < (cats.findIndex(c => c[0] === '_ahorro') > 5 ? 5 : 6) || id === '_ahorro');
   const pendientes = ui.mes === mesDe(hoy()) ? [...D.fijos.filter(f => !pagoDe(f, ui.mes)), ...semPendientes()] : [];
   const alertas = cats.filter(([id, v]) => limiteDe(cat(id), v).uso >= 80).length;
+  const monsHtml = `<div class="mons n${Math.min(3, D.monederos.length)}">${D.monederos.map(w => `<button class="g mon ${ui.mon === w.id ? 'sel' : ''}" data-a="filtro" data-v="${esc(w.id)}"><img src="${imagen(w)}" alt=""><span><span class="m">${esc(w.nombre)}</span><b>${enMoneda(saldo(w.id), w.id)}</b>${apartado(w.id) ? `<span class="m apart">🐷 ${plata(apartado(w.id))}</span>` : ''}</span></button>`).join('')}</div>`;
   return `<div class="r cab"><h1>Hola, ${esc(D.nombre)}</h1>${barraMes()}</div>
   ${bloqueado ? '<div class="g caja alerta">No se pueden leer o guardar tus datos. No anotes nada todavía y restaura una copia desde Ajustes.</div>' : ''}
   <div class="sobre"><div class="g resumen"><div class="m">${ui.mon ? esc(mon(ui.mon).nombre) + ' · ' : ''}Te queda de este mes</div><div class="grande">${vista(ent - sal - aho + tr + caja)}</div>
-    <div class="r"><span class="verde">↑ ${vista(ent)}</span>${tr ? `<span class="m">⇄ ${vista(tr)}</span>` : ''}${aho ? `<span class="ahorro">🐷 ${vista(aho)}</span>` : ''}${caja ? `<span class="m">🤝 ${caja > 0 ? '+' : ''}${vista(caja)}</span>` : ''}<span class="rosa">↓ ${vista(sal)}</span></div></div>${burbuja()}</div>
-  <div class="mons n${Math.min(3, D.monederos.length)}">${D.monederos.map(w => `<button class="g mon ${ui.mon === w.id ? 'sel' : ''}" data-a="filtro" data-v="${esc(w.id)}"><img src="${imagen(w)}" alt=""><span><span class="m">${esc(w.nombre)}</span><b>${enMoneda(saldo(w.id), w.id)}</b>${apartado(w.id) ? `<span class="m apart">🐷 ${plata(apartado(w.id))}</span>` : ''}</span></button>`).join('')}</div>
-  ${(() => {
-    const prox = moverMes(mesDe(hoy()), 1);
-    const actual = suma(delResumen(mesDe(hoy()), pagada).filter(q => !pagada(q))), sig = suma(todasCuotas().filter(q => q.mes === prox && !pagada(q)));
-    const av = [];
-    if (pendientes.length) av.push(`<button class="g pend" data-a="tab" data-v="pagos">📌 ${pendientes.length} por pagar <b>${plata(suma(pendientes))}</b></button>`);
-    if (ui.mes === mesDe(hoy()) && (actual || sig)) av.push(`<button class="g pend" data-a="vertarjetas" data-v="${actual ? mesDe(hoy()) : prox}">💳 ${actual ? 'Este mes' : 'Próximo'} <b>${plata(actual || sig)}</b></button>`);
-    if (deOtros()) av.push(`<button class="g pend" data-a="verotros">${deOtros() > 0 ? '🤝 De otros' : '🤝 Adelantado'} <b>${plata(Math.abs(deOtros()))}</b></button>`);
-    if (D.auto) av.push(`<button class="g pend chipauto" data-a="auto">🚗 Auto · ${!D.auto.persona ? 'toca para empezar' : `<b>${plata(autoSaldo())}</b>${autoSemana() ? '' : ' ⚠️'}`}</button>`);
-    return av.length ? `<div class="avisos">${av.join('')}</div>` : '';
-  })()}
+    <div class="r"><span class="verde">↑ ${vista(ent)}</span>${tr ? `<span class="m">⇄ ${vista(tr)}</span>` : ''}${aho ? `<span class="ahorro">🐷 ${vista(aho)}</span>` : ''}${caja ? `<span class="m">🤝 ${caja > 0 ? '+' : ''}${vista(caja)}</span>` : ''}<span class="rosa">↓ ${vista(sal)}</span></div>${monsHtml}</div>${burbuja()}</div>
+  ${(() => { const n = pendientesInicio().length; return n ? `<button class="g pend pendientes" data-a="pendientes">📌 Pendientes <b>${n}</b> ›</button>` : ''; })()}
   <div class="g grafico">
     <div class="dos">${['gasto','ingreso'].map(t => `<button class="g chip ${ui.tipo === t ? 'sel' : ''}" data-a="tipo" data-v="${t}">${t === 'gasto' ? 'En qué se va' : 'De dónde entra'}</button>`).join('')}</div>
-    <button class="zona" data-a="resumen" aria-label="Ver detalle por categoría">
-      <span class="lienzo"><span class="dona" style="background:${cats.length ? `conic-gradient(${cono})` : 'rgba(255,255,255,.12)'}"><span><span class="m">${ui.tipo === 'ingreso' ? 'Ingresos' : aho ? 'Salidas' : 'Gastos'}</span><b>${vista(total)}</b></span></span></span>
-      <span class="leyenda">${cats.length ? visibles.map(([id, v, i]) => { const c = cat(id); return `<span class="ley"><i style="background:${esc(c.color)}"></i><span>${esc(c.emo)} ${esc(c.nombre)}${limiteDe(c, v).uso >= 80 ? ' ⚠️' : ''}</span><b>${pct[i]}%</b></span>`; }).join('') : `<span class="m">Aún no hay ${ui.tipo === 'gasto' ? 'gastos' : 'ingresos'} en este mes</span>`}</span>
-    </button>
+    <div class="carr"><div class="slide"><button class="zona" data-a="resumen" aria-label="Ver detalle por categoría"><span class="lienzo"><span class="dona" style="background:${cats.length ? `conic-gradient(${cono})` : 'rgba(255,255,255,.12)'}"><span><span class="m">${ui.tipo === 'ingreso' ? 'Ingresos' : aho ? 'Salidas' : 'Gastos'}</span><b>${vista(total)}</b></span></span></span></button></div>
+    <div class="slide"><div class="leyenda2">${cats.length ? cats.map(([id, v], i) => { const c = cat(id); return `<span class="ley"><i style="background:${esc(c.color)}"></i><span>${esc(c.emo)} ${esc(c.nombre)}${limiteDe(c, v).uso >= 80 ? ' ⚠️' : ''}</span><b>${vista(v)}</b><b class="m">${pct[i]}%</b></span>`; }).join('') : `<span class="m">Aún no hay ${ui.tipo === 'gasto' ? 'gastos' : 'ingresos'} en este mes</span>`}</div></div></div>
+    <div class="puntos"><i class="on"></i><i></i></div>
     ${cats.length ? `<button class="vertodo ${alertas ? 'alerta' : ''}" data-a="resumen">${alertas ? '⚠️ Revisa tus límites' : 'Ver detalle'} ›</button>` : ''}
   </div>`;
+}
+
+// todo lo que está por pagar, cobrar o guardar, en una sola lista
+function pendientesInicio() {
+  const l = [], prox = moverMes(mesDe(hoy()), 1);
+  const pend = [...D.fijos.filter(f => !pagoDe(f, mesDe(hoy()))), ...semPendientes()];
+  if (pend.length) l.push({e: '📌', t: `${pend.length} por pagar`, s: 'Pagos fijos y semanales', n: plata(suma(pend)), k: 'tab', v: 'pagos'});
+  const actual = suma(delResumen(mesDe(hoy()), pagada).filter(q => !pagada(q))), sig = suma(todasCuotas().filter(q => q.mes === prox && !pagada(q)));
+  if (actual || sig) l.push({e: '💳', t: 'Tarjetas', s: actual ? 'Resumen de este mes' : 'Resumen del próximo mes', n: plata(actual || sig), k: 'vertarjetas', v: actual ? mesDe(hoy()) : prox});
+  if (deOtros()) l.push({e: '🤝', t: deOtros() > 0 ? 'De otros' : 'Adelantado por otros', s: deOtros() > 0 ? 'Te lo transfirieron, aún no lo pagaste' : 'Pagaste por ellos, aún no te transfieren', n: plata(Math.abs(deOtros())), k: 'verotros', v: ''});
+  if (D.auto) l.push({e: '🚗', t: 'Auto', s: D.auto.persona ? 'Guardado para pagar' + (autoSemana() ? '' : ' · ⚠️ sin transferencia esta semana') : 'Toca para empezar', n: D.auto.persona ? plata(autoSaldo()) : '', k: 'auto', v: ''});
+  return l;
+}
+function verPendientes() {
+  abrir('📌 Pendientes', `<div class="g caja col">${pendientesInicio().map(x => `<button class="fila" data-a="ir" data-k="${x.k}" data-v="${esc(x.v)}"><span style="font-size:22px">${x.e}</span><span class="txt"><span><b>${esc(x.t)}</b></span><span class="m">${esc(x.s)}</span></span><b class="num">${x.n}</b><span>›</span></button>`).join('') || '<div class="m">No tienes nada pendiente</div>'}</div>`, {ir: b => { cerrar(); globales[b.dataset.k](b.dataset.v); }});
 }
 
 function resumen() {
@@ -528,9 +533,13 @@ function vTarjetas() {
   if (!porPersona) {
     cuerpo = D.tarjetas.map(t => {
       const l = todas.filter(q => q.c.tarjeta === t.id), falta = l.filter(q => !pagada(q));
+      const fila = q => linea(q, pagada(q), 'pagarcuota', 'Pagar', q.c.persona ? 'de ' + q.c.persona : 'mía');
+      const propias = l.filter(q => !q.c.persona), ajenas = l.filter(q => q.c.persona), faltaP = propias.filter(q => !pagada(q)), abierta = ui.abiertaT === t.id;
+      // lo tuyo en un solo total, para saber cuánto es tuyo de esa tarjeta
+      const lineas = (propias.length > 1 ? `<button class="mio" data-a="mios" data-v="${esc(t.id)}"><span><b>🙋 Lo mío</b><br><span class="m">${propias.length} compras · toca para ${abierta ? 'cerrar' : 'ver el detalle'}</span></span><b class="${faltaP.length ? '' : 'verde'}" style="font-size:19px">${faltaP.length ? plata(suma(faltaP)) : 'Pagado ✓'}</b></button>${abierta ? propias.map(fila).join('') : ''}` : propias.map(fila).join('')) + ajenas.map(fila).join('');
       return `<div class="g caja col tarj" style="border-left:5px solid ${esc(t.color)}"><div class="r"><b>💳 ${esc(t.nombre)}</b><span>${falta.length ? 'Por pagar <b>' + plata(suma(falta)) + '</b>' : l.length ? '<span class="verde">Pagado ✓</span>' : '<span class="m">Sin cuotas</span>'}</span></div>
       ${l.length ? botonVence(t, m) : ''}
-      ${l.map(q => linea(q, pagada(q), 'pagarcuota', 'Pagar', q.c.persona ? 'de ' + q.c.persona : 'mía')).join('')}
+      ${lineas}
       ${falta.length > 1 ? `<button class="btn prin mini" data-a="pagarresumen" data-v="${esc(t.id)}">Pagar resumen ${plata(suma(falta))}</button>` : ''}</div>`;
     }).join('') || '<div class="g caja m">Agrega tus tarjetas en Ajustes</div>';
     cuerpo += vCreditos(m);
@@ -1032,6 +1041,8 @@ const globales = {
   porvencer: verPorVencer, vence: editarVence,
   semanal: editarSemanal, sempagar, semcobrar, credito: editarCredito, credaporte, credrecibo, credpagar,
   vercredito: () => { const c = creditoAuto(); ui.tab = 'tarjetas'; ui.vistaT = 'tarjeta'; ui.mesT = mesDe(vencCred(c, cuotaActual(c))); pintar(); $('#vista').scrollTop = 1e5; },
+  mios: v => { ui.abiertaT = ui.abiertaT === v ? '' : v; pintar(); },
+  pendientes: verPendientes,
   verotros: () => { ui.tab = 'tarjetas'; ui.vistaT = 'persona'; ui.mesT = mesDe(hoy()); pintar(); },
   vertarjetas: v => { ui.tab = 'tarjetas'; ui.mesT = v; pintar(); },
   nombre: () => formulario('Tu nombre', campo('Nombre', 'nombre', D.nombre, 'required maxlength="20"'), v => { if (!v.nombre.trim()) return aviso('Escribe tu nombre'); D.nombre = v.nombre.trim(); listo('Guardado'); }),
@@ -1046,6 +1057,10 @@ document.addEventListener('click', e => {
   if (!$('#hoja').hidden && hoja[a]) return hoja[a](b);
   if (globales[a]) globales[a](b.dataset.v);
 });
+document.addEventListener('scroll', e => {
+  const c = e.target; if (!c.classList || !c.classList.contains('carr')) return;
+  const n = Math.round(c.scrollLeft / Math.max(1, c.clientWidth)); [...c.parentNode.querySelectorAll('.puntos i')].forEach((d, i) => d.classList.toggle('on', i === n));
+}, true);
 document.addEventListener('input', vistaPrevia);
 document.addEventListener('submit', e => { e.preventDefault(); if (hoja.enviar) hoja.enviar(e.target); });
 // si la app queda abierta y cambia el mes, avanzar sola
