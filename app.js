@@ -150,6 +150,14 @@ function vInicio() {
   const {cats, pct} = datosCat();
   let ac = 0;
   const cono = cats.map(([id, v]) => { const ini = ac; ac += v * 100 / suma(cats, c => c[1]); return `${esc(cat(id).color)} ${ini}% ${ac}%`; }).join(',');
+  // al estilo Monefy: el icono de cada categoría sobre el aro y su porcentaje afuera
+  let ang = 0; const suma0 = suma(cats, c => c[1]);
+  const marcas = cats.map(([id, v], i) => {
+    const pc = v * 100 / suma0, mid = (ang + pc / 2) * 3.6 * Math.PI / 180; ang += pc;
+    if (pc < 4) return '';
+    const pos = r => `left:${50 + r * Math.sin(mid)}%;top:${50 - r * Math.cos(mid)}%`, c = cat(id);
+    return `<i class="marca" style="${pos(43)};background:${esc(c.color)}">${esc(c.emo)}</i><em class="porc" style="${pos(60)}">${pct[i]}%</em>`;
+  }).join('');
   const total = ui.tipo === 'gasto' ? sal + aho : ent;
   // el ahorro siempre se ve en la leyenda, aunque sea de los montos más chicos
   const visibles = cats.map((c, i) => [...c, i]).filter(([id], i) => i < (cats.findIndex(c => c[0] === '_ahorro') > 5 ? 5 : 6) || id === '_ahorro');
@@ -162,9 +170,8 @@ function vInicio() {
     <div class="r"><span class="verde">↑ ${vista(ent)}</span>${tr ? `<span class="m">⇄ ${vista(tr)}</span>` : ''}${aho ? `<span class="ahorro">🐷 ${vista(aho)}</span>` : ''}${caja ? `<span class="m">🤝 ${caja > 0 ? '+' : ''}${vista(caja)}</span>` : ''}<span class="rosa">↓ ${vista(sal)}</span></div>${monsHtml}</div>${burbuja()}</div>
   ${(() => { const n = pendientesInicio().length; return n ? `<button class="g pend pendientes" data-a="pendientes">📌 Pendientes <b>${n}</b> ›</button>` : ''; })()}
   <div class="g grafico">
-    <div class="dos">${['gasto','ingreso'].map(t => `<button class="g chip ${ui.tipo === t ? 'sel' : ''}" data-a="tipo" data-v="${t}">${t === 'gasto' ? 'En qué se va' : 'De dónde entra'}</button>`).join('')}</div>
-    <div class="carr"><div class="slide"><button class="zona" data-a="resumen" aria-label="Ver detalle por categoría"><span class="lienzo"><span class="dona" style="background:${cats.length ? `conic-gradient(${cono})` : 'rgba(255,255,255,.12)'}"><span><span class="m">${ui.tipo === 'ingreso' ? 'Ingresos' : aho ? 'Salidas' : 'Gastos'}</span><b>${vista(total)}</b></span></span></span></button></div>
-    <div class="slide"><div class="leyenda2">${cats.length ? cats.map(([id, v], i) => { const c = cat(id); return `<span class="ley"><i style="background:${esc(c.color)}"></i><span>${esc(c.emo)} ${esc(c.nombre)}${limiteDe(c, v).uso >= 80 ? ' ⚠️' : ''}</span><b>${vista(v)}</b><b class="m">${pct[i]}%</b></span>`; }).join('') : `<span class="m">Aún no hay ${ui.tipo === 'gasto' ? 'gastos' : 'ingresos'} en este mes</span>`}</div></div></div>
+    <div class="carr"><div class="slide"><button class="zona" data-a="resumen" aria-label="Ver detalle por categoría"><span class="lienzo"><span class="dona" style="background:${cats.length ? `conic-gradient(${cono})` : 'rgba(255,255,255,.12)'}"><span><span class="m">${ui.tipo === 'ingreso' ? 'Ingresos' : aho ? 'Salidas' : 'Gastos'}</span><b>${vista(total)}</b></span>${marcas}</span></span></button></div>
+    <div class="slide"><div class="leyenda2"><button class="g chip cambio" data-a="tipo" data-v="${ui.tipo === 'gasto' ? 'ingreso' : 'gasto'}">${ui.tipo === 'gasto' ? 'En qué se va' : 'De dónde entra'} · ver ${ui.tipo === 'gasto' ? 'ingresos' : 'gastos'} ⇄</button>${cats.length ? cats.map(([id, v], i) => { const c = cat(id); return `<span class="ley"><i style="background:${esc(c.color)}"></i><span>${esc(c.emo)} ${esc(c.nombre)}${limiteDe(c, v).uso >= 80 ? ' ⚠️' : ''}</span><b>${vista(v)}</b><b class="m">${pct[i]}%</b></span>`; }).join('') : `<span class="m">Aún no hay ${ui.tipo === 'gasto' ? 'gastos' : 'ingresos'} en este mes</span>`}</div></div></div>
     <div class="puntos"><i class="on"></i><i></i></div>
     ${cats.length ? `<button class="vertodo ${alertas ? 'alerta' : ''}" data-a="resumen">${alertas ? '⚠️ Revisa tus límites' : 'Ver detalle'} ›</button>` : ''}
   </div>`;

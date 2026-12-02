@@ -163,3 +163,9 @@ form .dos{align-items:end}
 /* aro más fino */
 .dona::after{-webkit-mask:radial-gradient(circle closest-side,transparent 71%,#000 72%);mask:radial-gradient(circle closest-side,transparent 71%,#000 72%)}
 .dona>span{inset:14%;background:rgba(26,10,40,.7)}
+.leyenda2 .cambio{align-self:center;font-size:12.5px;padding:6px 12px;margin-bottom:4px}
+/* iconos y porcentajes sobre la torta (estilo Monefy) */
+.dona{width:min(74cqw,74cqh);height:min(74cqw,74cqh)}
+.dona .marca,.dona .porc{position:absolute;transform:translate(-50%,-50%);z-index:3;font-style:normal}
+.dona .marca{width:27px;height:27px;border-radius:50%;border:2px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.dona .porc{font-size:12.5px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap}
