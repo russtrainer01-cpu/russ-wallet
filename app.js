@@ -585,19 +585,32 @@ function editarCompra(id, montoInicial) {
     <div class="dos">${campo('Cantidad de cuotas', 'cuotas', x.cuotas, 'type="number" inputmode="numeric" min="1" max="60"')}${campo('Empiezo en la cuota', 'desde', x.desde, 'type="number" inputmode="numeric" min="1" max="60"')}</div>
     <label>En qué resumen me viene esa cuota<select name="primer">${meses.sort().map(m => `<option value="${m}" ${m === x.primer ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></label>
     <label>¿La presté? Escribe a quién (vacío si es tuya)<input name="persona" value="${esc(x.persona)}" maxlength="30" list="personas" autocomplete="off"><datalist id="personas">${personas.map(p => `<option value="${esc(p)}">`).join('')}</datalist></label>
-    <label>Categoría (si es tuya)<select name="cat">${opciones(D.categorias.filter(k => k.tipo === 'gasto'), x.cat)}</select></label>
+    ${!c || !c.persona ? `<label class="chk"><input type="checkbox" name="div"> Se divide con otra persona</label>
+    <div id="divcampos" hidden>${campo('¿Con quién?', 'con', '', 'maxlength="30" list="personas" autocomplete="off"')}${dinero('Su parte (del total)', 'parte', '')}</div>` : ''}
+    <label>Categoría (para tu parte)<select name="cat">${opciones(D.categorias.filter(k => k.tipo === 'gasto'), x.cat)}</select></label>
     ${campo('Fecha de la compra', 'fecha', x.fecha, 'type="date" required')}
     <div class="g caja m" id="previa"></div>`,
     v => {
       const d = leerCompra(v);
       if (!d.desc || !d.total) return aviso('Completa qué compraste y el monto');
       if (d.desde > d.cuotas) return aviso('La cuota inicial no puede ser mayor que el total de cuotas');
+      // dividida: tu parte queda como tuya y la otra como prestada a esa persona, entre las dos suman lo que cobra la tarjeta
+      let otra = null;
+      if (v.div) {
+        const con = v.con.trim(), parte = num(v.parte) || Math.floor(d.total / 2);
+        if (!con) return aviso('Escribe con quién la divides');
+        if (d.persona) return aviso('Si la divides, deja vacío "¿La presté?"');
+        if (parte <= 0 || parte >= d.total) return aviso('Su parte debe ser menor que el total');
+        otra = {...d, desc: `${d.desc} · parte de ${con}`, total: parte, persona: con};
+        d.total -= parte;
+      }
       if (c) {
         const movida = Object.keys(c.pagos).length || Object.keys(c.cobros).length;
         if (movida && ['total', 'cuotas', 'desde', 'primer', 'persona'].some(k => d[k] !== c[k])) return aviso('Ya hay cuotas registradas. Solo puedes cambiar nombre, tarjeta, categoría o fecha');
         Object.assign(c, d);
       } else D.compras.push({id: uid(), creado: Date.now(), pagos: {}, cobros: {}, ...d});
-      ui.tab = 'tarjetas'; ui.mesT = d.primer; listo('Compra guardada');
+      if (otra) D.compras.push({id: uid(), creado: Date.now() + 1, pagos: {}, cobros: {}, ...otra});
+      ui.tab = 'tarjetas'; ui.mesT = d.primer; listo(otra ? 'Compra dividida y guardada' : 'Compra guardada');
     },
     c ? () => { D.compras = D.compras.filter(k => k.id !== id); listo('Compra borrada. Lo ya pagado sigue en el historial'); } : null);
   vistaPrevia();
@@ -610,7 +623,17 @@ function vistaPrevia() {
   const f = $('#hoja form'), usd = $('#usd');
   if (f && usd) { const c = decimal(f.cotiz.value); usd.textContent = dolar(c ? centavos(num(f.monto.value) / c) : 0); }
   const caja = $('#previa'); if (!f || !caja) return;
-  const d = leerCompra(Object.fromEntries(new FormData(f)));
+  const fd = Object.fromEntries(new FormData(f)), d = leerCompra(fd), dv = $('#divcampos');
+  if (dv) {
+    dv.hidden = !fd.div;
+    // su parte se rellena sola con la mitad hasta que la escribas tú
+    if (fd.div && event && event.target && event.target.name === 'parte') f.parte.dataset.manual = '1';
+    if (fd.div && !f.parte.dataset.manual) f.parte.value = d.total ? Math.floor(d.total / 2) : '';
+    if (fd.div && d.total) {
+      const parte = num(f.parte.value) || Math.floor(d.total / 2), n = cuotasDe({...d, total: d.total - parte}).length;
+      caja.textContent = `Tu parte ${plata(d.total - parte)} · parte de ${fd.con.trim() || 'la otra persona'} ${plata(parte)}. ${n === 1 ? '1 cuota' : n + ' cuotas'}; entre las dos suman ${plata(d.total)}.`; return;
+    }
+  }
   if (!d.total || d.desde > d.cuotas) { caja.textContent = 'No se descuenta de tu saldo hasta que marques la cuota como pagada'; return; }
   const l = cuotasDe(d);
   caja.textContent = `${l.length === 1 ? '1 cuota' : l.length + ' cuotas'} de ${plata(l[0].monto)} · de ${nombreMes(l[0].mes).toLowerCase()} a ${nombreMes(l[l.length - 1].mes).toLowerCase()}. No se descuenta hasta que la pagues.`;
