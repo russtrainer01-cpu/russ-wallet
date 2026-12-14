@@ -272,6 +272,8 @@ const avatar = n => `<span class="avatar">${esc((String(n || '?').trim()[0] || '
 
 /* ---------- vistas ---------- */
 const IMAGENES = {corazon: 'corazon.png', mancuerna: 'mancuerna.png', cerdito: 'cerdito.png', billetera: 'icono-180.png'};
+// color de cada monedero en el inicio: el primero fucsia, el segundo verde
+const COLMON = ['#d81b72', '#1f9d63', '#2f8fc0', '#c08a14'];
 const imagen = w => 'img/' + (IMAGENES[w.img] || 'corazon.png');
 const barraMes = (accion = 'mes', titulo = nombreMes(ui.mes)) => `<div class="mesnav"><button data-a="${accion}" data-v="-1" aria-label="Mes anterior">${ico('izq', 20)}</button><h2>${titulo}</h2><button data-a="${accion}" data-v="1" aria-label="Mes siguiente">${ico('der', 20)}</button></div>`;
 const barra = (p, color) => `<div class="barra"><i style="width:${Math.min(100, Math.max(0, p))}%;background:${color}"></i></div>`;
@@ -344,7 +346,7 @@ function vInicio() {
   ${bloqueado ? '<div class="g caja alerta">No se pueden leer o guardar tus datos. No anotes nada todavía y restaura una copia desde Ajustes.</div>' : ''}
   <section class="queda"><div class="m">${ui.mon ? esc(mon(ui.mon).nombre) + ' · ' : ''}Te queda</div><div class="enorme">${vista(queda)}</div>
     <div class="barrita"><i style="width:${p}%"></i></div>
-    <div class="monl">${D.monederos.map((w, i) => `${i ? '<span class="pt">·</span>' : ''}<button class="${ui.mon === w.id ? 'sel' : ''}" data-a="filtro" data-v="${esc(w.id)}">${esc(w.nombre)} <b>${enMoneda(saldo(w.id), w.id)}</b></button>`).join('')}</div>
+    <div class="monl">${D.monederos.map((w, i) => `<button class="mon${ui.mon === w.id ? ' sel' : ''}" style="--c:${COLMON[i % COLMON.length]}" data-a="filtro" data-v="${esc(w.id)}"><span class="ic"><img src="${imagen(w)}" alt=""></span><span class="tx"><span>${esc(w.nombre)}</span><b>${enMoneda(saldo(w.id), w.id)}</b></span></button>`).join('')}</div>
     ${extras.length ? `<div class="m extras">${extras.join(' · ')}</div>` : ''}</section>
   ${nPend ? `<button class="pend" data-a="pendientes">${ico('pin', 15)}<span>Pendientes</span><b>${nPend}</b>${ico('der', 15)}</button>` : ''}
   <div class="torta" data-a="resumen" role="button" aria-label="Ver detalle por categoría">${torta(cats, pct)}

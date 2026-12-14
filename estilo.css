@@ -83,11 +83,15 @@ main>*{flex-shrink:0}
 .queda .enorme{font-size:44px}
 .barrita{height:6px;border-radius:6px;background:#f2edf0;overflow:hidden;margin:4px 0 2px}
 .barrita i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#1f9d63,#f0479a)}
-.monl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;font-size:13px;color:var(--mu)}
-.monl button{color:var(--mu);padding:2px 0;font-size:13px}
-.monl button b{font-weight:500;color:#6e666b}
-.monl button.sel{color:var(--tx);text-decoration:underline;text-underline-offset:3px}
-.monl button.sel b{color:var(--tx)}
+.monl{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.monl .mon{flex:1 1 140px;min-width:0;display:flex;align-items:center;gap:9px;padding:6px 14px 6px 6px;border-radius:999px;background:#fff;border:1.5px solid var(--c);box-shadow:0 3px 8px rgba(0,0,0,.07);text-align:left;color:var(--tx);transition:background .15s,transform .1s}
+.monl .mon:active{transform:scale(.97)}
+.monl .mon .ic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#fff}
+.monl .mon .ic img{width:19px;height:19px;object-fit:contain}
+.monl .mon .tx{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.monl .mon .tx span{font-size:11.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.monl .mon .tx b{font-weight:400;font-size:14px;white-space:nowrap}
+.monl .mon.sel{background:var(--c);color:#fff}
 .extras{font-size:12px}
 .pend{display:flex;align-items:center;gap:7px;align-self:flex-start;padding:6px 10px 6px 11px;border-radius:30px;border:1px solid #f7c9ce;background:#fff5f6;color:var(--ro);font-size:13px;font-weight:600}
 .pend b{background:var(--ro);color:#fff;border-radius:10px;min-width:19px;height:19px;font-size:11px;line-height:19px;text-align:center;padding:0 5px}
