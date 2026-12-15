@@ -76,7 +76,9 @@ function demo() {
     {id: 'c2', creado: 2, pagos: {}, cobros: {}, tarjeta: 'naranja', desc: 'Heladera', total: 540000, cuotas: 12, desde: 3, primer: m, persona: '', cat: 'hogar', fecha: da(3)},
     {id: 'c3', creado: 3, pagos: {}, cobros: {}, tarjeta: 'naranja', desc: 'Celular de Lu', total: 180000, cuotas: 6, desde: 2, primer: m, persona: 'Lu', cat: 'gustos', fecha: da(10)},
     {id: 'c4', creado: 4, pagos: {}, cobros: {}, tarjeta: 'uala', desc: 'Curso online', total: 60000, cuotas: 3, desde: 1, primer: m, persona: '', cat: 'gustos', fecha: da(25)},
-    {id: 'c5', creado: 5, pagos: {}, cobros: {}, tarjeta: 'uala', desc: 'Pasajes', total: 240000, cuotas: 6, desde: 1, primer: prox, persona: '', cat: 'gustos', fecha: dm(5)}
+    {id: 'c5', creado: 5, pagos: {}, cobros: {}, tarjeta: 'uala', desc: 'Pasajes', total: 240000, cuotas: 6, desde: 1, primer: prox, persona: '', cat: 'gustos', fecha: dm(5)},
+    {id: 'c6', creado: 6, pagos: {}, cobros: {}, tarjeta: 'naranja', desc: 'Netflix', total: 15.99, cuotas: 1, desde: 1, primer: m, persona: '', cat: 'servicios', fecha: da(5), moneda: 'USD', repite: true, hasta: ''},
+    {id: 'c7', creado: 7, pagos: {}, cobros: {}, tarjeta: 'naranja', desc: 'Spotify', total: 11.99, cuotas: 1, desde: 1, primer: m, persona: '', cat: 'servicios', fecha: da(8), moneda: 'USD', repite: true, hasta: ''}
   ];
   d.tarjetas[0].fechas = {[m]: `${m}-${pad(Math.min(28, hd + 2))}`}; d.tarjetas[0].dia = Math.min(28, hd + 2);
   d.tarjetas[1].dia = 20;
@@ -360,8 +362,8 @@ function pendientesInicio() {
   const l = [], prox = moverMes(mesDe(hoy()), 1);
   const pend = [...D.fijos.filter(f => !pagoDe(f, mesDe(hoy()))), ...semPendientes()];
   if (pend.length) l.push({e: 'pin', t: `${pend.length} por pagar`, s: 'Pagos fijos y semanales', n: plata(suma(pend)), k: 'tab', v: 'pagos'});
-  const actual = suma(delResumen(mesDe(hoy()), pagada).filter(q => !pagada(q))), sig = suma(todasCuotas().filter(q => q.mes === prox && !pagada(q)));
-  if (actual || sig) l.push({e: 'tarjeta', t: 'Tarjetas', s: actual ? 'Resumen de este mes' : 'Resumen del próximo mes', n: plata(actual || sig), k: 'vertarjetas', v: actual ? mesDe(hoy()) : prox});
+  const actual = sumaPD(delResumen(mesDe(hoy()), pagada).filter(q => !pagada(q))), sig = sumaPD(todasCuotas().filter(q => q.mes === prox && !pagada(q)));
+  if (hayPD(actual) || hayPD(sig)) l.push({e: 'tarjeta', t: 'Tarjetas', s: hayPD(actual) ? 'Resumen de este mes' : 'Resumen del próximo mes', n: textoPD(hayPD(actual) ? actual : sig), k: 'vertarjetas', v: hayPD(actual) ? mesDe(hoy()) : prox});
   if (deOtros()) l.push({e: 'persona', t: deOtros() > 0 ? 'De otros' : 'Adelantado por otros', s: deOtros() > 0 ? 'Te lo transfirieron, aún no lo pagaste' : 'Pagaste por ellos, aún no te transfieren', n: plata(Math.abs(deOtros())), k: 'verotros', v: ''});
   if (D.auto) l.push({e: 'auto', t: 'Auto', s: D.auto.persona ? 'Guardado para pagar' + (autoSemana() ? '' : ' · sin transferencia esta semana') : 'Toca para empezar', n: D.auto.persona ? plata(autoSaldo()) : '', k: 'auto', v: ''});
   return l;
@@ -548,7 +550,7 @@ function vencDe(t, mes) {
 const diasHasta = f => Math.round((new Date(f + 'T12:00') - new Date(hoy() + 'T12:00')) / 86400000);
 const cuando = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : n > 1 ? `en ${n} días` : n === -1 ? 'ayer' : `hace ${-n} días`;
 function porVencer() {
-  const deTarjeta = todasCuotas().filter(q => q.c.persona && !cobrada(q)).map(q => ({quien: q.c.persona, detalle: q.c.desc, monto: q.monto, fecha: vencDe(tarjeta(q.c.tarjeta), q.mes), origen: tarjeta(q.c.tarjeta).nombre, accion: 'cobrarcuota', v: `${q.c.id}|${q.k}`}));
+  const deTarjeta = todasCuotas().filter(q => q.c.persona && !cobrada(q)).map(q => ({quien: q.c.persona, detalle: q.c.desc, monto: q.monto, usd: esUsdC(q.c), fecha: vencDe(tarjeta(q.c.tarjeta), q.mes), origen: tarjeta(q.c.tarjeta).nombre, accion: 'cobrarcuota', v: `${q.c.id}|${q.k}`}));
   const sueltas = D.deudas.filter(d => d.tipo === 'medeben' && d.monto > suma(d.pagos)).map(d => ({quien: d.nombre, detalle: 'Anotado en Me deben', monto: d.monto - suma(d.pagos), fecha: d.fecha, origen: 'Deuda', accion: 'saldar', v: d.id}));
   const deSemana = D.semanales.filter(w => w.persona).flatMap(w => fechasSem(w, sumarDias(hoy(), DIAS_AVISO)).filter(f => !semCobrado(w, f)).map(f => ({quien: w.persona, detalle: 'Su parte', monto: w.parte, fecha: f, origen: w.nombre, accion: 'semcobrar', v: `${w.id}|${f}`})));
   const deCredito = D.creditos.filter(c => cuotaActual(c)).flatMap(c => { const k = cuotaActual(c); return c.aportes.map((p, i) => ({quien: p.persona, detalle: `Cuota ${k} de ${c.total}`, monto: p.monto - recibido(c, k, p), fecha: vencCred(c, k), origen: c.nombre, accion: 'credaporte', v: `${c.id}|${i}`})).filter(x => x.monto > 0); });
@@ -562,8 +564,8 @@ function verPorVencer() {
   const l = porVencer(), grupos = [...new Set(l.map(x => x.origen + '|' + x.fecha))];
   abrir('Te deben', grupos.map(g => {
     const items = l.filter(x => x.origen + '|' + x.fecha === g), {origen, fecha} = items[0], n = diasHasta(fecha);
-    return `<div class="g caja col porvencer"><div class="rojo">${esc(origen)} ${n < 0 ? 'venció' : 'vence'} el ${fechaCorta(fecha)} · ${cuando(n)}</div>${items.map(x => `<div class="fila"><span class="txt"><span><b>${esc(x.quien)}</b></span><span class="m">${esc(x.detalle)}</span></span><b class="num">${plata(x.monto)}</b><button class="g mini" data-a="${x.accion}" data-v="${esc(x.v)}">Cobrar</button></div>`).join('')}</div>`;
-  }).join('') + `<div class="g caja r"><span>Falta que te paguen</span><b>${plata(suma(l))}</b></div><button class="btn prin" data-a="cerrar">Entendido</button>`);
+    return `<div class="g caja col porvencer"><div class="rojo">${esc(origen)} ${n < 0 ? 'venció' : 'vence'} el ${fechaCorta(fecha)} · ${cuando(n)}</div>${items.map(x => `<div class="fila"><span class="txt"><span><b>${esc(x.quien)}</b></span><span class="m">${esc(x.detalle)}</span></span><b class="num">${x.usd ? dolar(x.monto) : plata(x.monto)}</b><button class="g mini" data-a="${x.accion}" data-v="${esc(x.v)}">Cobrar</button></div>`).join('')}</div>`;
+  }).join('') + `<div class="g caja r"><span>Falta que te paguen</span><b>${textoPD({p: suma(l.filter(x => !x.usd)), u: centavos(suma(l.filter(x => x.usd)))})}</b></div><button class="btn prin" data-a="cerrar">Entendido</button>`);
 }
 function botonVence(t, mes) {
   const f = vencDe(t, mes);
@@ -713,8 +715,28 @@ function credpagar(v) {
 /* ---------- tarjetas y cuotas ---------- */
 const COLORES_T = ['#ff8a3d', '#4aa3ff', '#b98cff', '#6fe3c0', '#ff85b0', '#ffd075'];
 const tarjeta = id => D.tarjetas.find(t => t.id === id) || {nombre: 'Tarjeta', color: '#b9a9cf'};
-const valorCuota = (c, k) => { const base = Math.floor(c.total / c.cuotas); return k < c.cuotas ? base : c.total - base * (c.cuotas - 1); };
-const cuotasDe = c => Array.from({length: c.cuotas - c.desde + 1}, (_, i) => { const k = c.desde + i; return {c, k, mes: moverMes(c.primer, i), monto: valorCuota(c, k)}; });
+// una compra puede ser en dólares (moneda USD) y puede repetirse todos los meses (suscripciones)
+const esUsdC = c => c.moneda === 'USD';
+const montoC = (c, n) => esUsdC(c) ? dolar(n) : plata(n);
+const valorCuota = (c, k) => {
+  if (c.repite) return c.total;
+  if (esUsdC(c)) { const base = Math.floor(c.total * 100 / c.cuotas) / 100; return k < c.cuotas ? base : centavos(c.total - base * (c.cuotas - 1)); }
+  const base = Math.floor(c.total / c.cuotas); return k < c.cuotas ? base : c.total - base * (c.cuotas - 1);
+};
+// lo que se repite se arma mes a mes hasta el mes que viene (o el que estés mirando), o hasta que la des de baja
+const horizonte = () => { const p = moverMes(mesDe(hoy()), 1); return ui.mesT && ui.mesT > p ? ui.mesT : p; };
+const cuotasDe = c => {
+  if (!c.repite) return Array.from({length: c.cuotas - c.desde + 1}, (_, i) => { const k = c.desde + i; return {c, k, mes: moverMes(c.primer, i), monto: valorCuota(c, k)}; });
+  const fin = c.hasta && c.hasta < horizonte() ? c.hasta : horizonte(), l = [];
+  for (let m = c.primer, k = 1; m <= fin && k <= 600; m = moverMes(m, 1), k++) l.push({c, k, mes: m, monto: c.total});
+  return l;
+};
+const detalleCuota = q => q.c.repite ? 'Todos los meses' : `Cuota ${q.k} de ${q.c.cuotas}`;
+const cortaCuota = q => q.c.repite ? nombreMes(q.mes).toLowerCase() : `${q.k}/${q.c.cuotas}`;
+// pesos y dólares van siempre por separado, nunca se suman
+const sumaPD = l => ({p: suma(l.filter(q => !esUsdC(q.c))), u: centavos(suma(l.filter(q => esUsdC(q.c))))});
+const textoPD = ({p, u}) => [p || !u ? plata(p) : '', u ? dolar(u) : ''].filter(Boolean).join(' + ');
+const hayPD = ({p, u}) => p > 0 || u > 0;
 const todasCuotas = () => D.compras.flatMap(cuotasDe);
 const pagada = q => D.movimientos.find(x => x.id === q.c.pagos[q.k]);
 const cobrada = q => D.movimientos.find(x => x.id === q.c.cobros[q.k]);
@@ -726,11 +748,13 @@ function categoriaFija(id, tipo, nombre, emo, color) {
   return id;
 }
 
+// total de la tarjeta: pesos arriba y dólares debajo
+const totPD = (t, clase = '') => `${t.p || !t.u ? `<b class="${clase}">${plata(t.p)}</b>` : ''}${t.u ? `<b class="${clase}">${t.p ? '+ ' : ''}${dolar(t.u)}</b>` : ''}`;
 function vTarjetas() {
   const m = ui.mesT, porPersona = ui.vistaT === 'persona';
   const todas = delResumen(m, pagada), pend = todas.filter(q => !pagada(q));
-  const mias = suma(pend.filter(q => !q.c.persona)), prest = suma(pend.filter(q => q.c.persona));
-  const linea = (q, hecho, accion, etiqueta, detalle) => `<div class="fila"><button class="txt" data-a="compra" data-v="${esc(q.c.id)}"><span>${esc(q.c.desc)}</span><span class="m ${!hecho && q.mes < mesDe(hoy()) ? 'rojo' : ''}">Cuota ${q.k} de ${q.c.cuotas} · ${esc(detalle)}${q.mes !== m ? ' · atrasada de ' + nombreMes(q.mes).toLowerCase() : ''}</span></button><b class="num">${plata(hecho ? hecho.monto : q.monto)}</b><button class="g mini ${hecho ? 'listo' : ''}" data-a="${accion}" data-v="${esc(q.c.id)}|${q.k}"${hecho ? ' aria-label="Hecho"' : ''}>${hecho ? ico('check', 15) : etiqueta}</button></div>`;
+  const mias = sumaPD(pend.filter(q => !q.c.persona)), prest = sumaPD(pend.filter(q => q.c.persona)), todo = sumaPD(pend);
+  const linea = (q, hecho, accion, etiqueta, detalle) => `<div class="fila"><button class="txt" data-a="compra" data-v="${esc(q.c.id)}"><span>${esc(q.c.desc)}</span><span class="m ${!hecho && q.mes < mesDe(hoy()) ? 'rojo' : ''}">${detalleCuota(q)} · ${esc(detalle)}${q.mes !== m ? ' · atrasada de ' + nombreMes(q.mes).toLowerCase() : ''}</span></button><b class="num">${esUsdC(q.c) ? dolar(q.monto) : plata(hecho ? hecho.monto : q.monto)}</b><button class="g mini ${hecho ? 'listo' : ''}" data-a="${accion}" data-v="${esc(q.c.id)}|${q.k}"${hecho ? ' aria-label="Hecho"' : ''}>${hecho ? ico('check', 15) : etiqueta}</button></div>`;
   let cuerpo = '';
   if (!porPersona) {
     cuerpo = D.tarjetas.map(t => {
@@ -738,29 +762,29 @@ function vTarjetas() {
       const fila = q => linea(q, pagada(q), 'pagarcuota', 'Pagar', q.c.persona ? 'de ' + q.c.persona : 'mía');
       const propias = l.filter(q => !q.c.persona), ajenas = l.filter(q => q.c.persona), faltaP = propias.filter(q => !pagada(q)), abierta = ui.abiertaT === t.id;
       // lo tuyo en un solo total, para saber cuánto es tuyo de esa tarjeta
-      const tuyo = propias.length > 1 ? `<button class="mio" data-a="mios" data-v="${esc(t.id)}"><span class="txt"><b>${propias.length} compras</b><span class="m">toca para ver el detalle</span></span><b class="num">${faltaP.length ? plata(suma(faltaP)) : 'Pagado'}</b><span class="chev">${ico(abierta ? 'abajo' : 'der', 17)}</span></button>${abierta ? propias.map(fila).join('') : ''}` : propias.map(fila).join('');
+      const tuyo = propias.length > 1 ? `<button class="mio" data-a="mios" data-v="${esc(t.id)}"><span class="txt"><b>${propias.length} compras</b><span class="m">toca para ver el detalle</span></span><b class="num">${faltaP.length ? textoPD(sumaPD(faltaP)) : 'Pagado'}</b><span class="chev">${ico(abierta ? 'abajo' : 'der', 17)}</span></button>${abierta ? propias.map(fila).join('') : ''}` : propias.map(fila).join('');
       // lo tuyo en fucsia y lo que te deben en verde, cada uno en su recuadro
       const lineas = (propias.length ? `<div class="bloq tuyo"><div class="et">Lo tuyo</div>${tuyo}</div>` : '') + (ajenas.length ? `<div class="bloq otros"><div class="et">Lo que te deben</div>${ajenas.map(fila).join('')}</div>` : '');
-      return `<div class="g caja col tarj"><div class="r"><span class="tnom"><i class="chipc" style="background:${esc(t.color)}"></i><span><b>${esc(t.nombre)}</b>${l.length ? botonVence(t, m) : ''}</span></span><span class="tot">${falta.length ? `<b>${plata(suma(falta))}</b><span class="m">por pagar</span>` : l.length ? '<b class="verde">Pagado</b>' : '<span class="m">Sin cuotas</span>'}</span></div>
+      return `<div class="g caja col tarj"><div class="r"><span class="tnom"><i class="chipc" style="background:${esc(t.color)}"></i><span><b>${esc(t.nombre)}</b>${l.length ? botonVence(t, m) : ''}</span></span><span class="tot">${falta.length ? `${totPD(sumaPD(falta))}<span class="m">por pagar</span>` : l.length ? '<b class="verde">Pagado</b>' : '<span class="m">Sin cuotas</span>'}</span></div>
       ${lineas}
-      ${falta.length > 1 ? `<button class="btn fucp" data-a="pagarresumen" data-v="${esc(t.id)}">Pagar resumen ${plata(suma(falta))}</button>` : ''}</div>`;
+      ${falta.length > 1 ? `<button class="btn fucp" data-a="pagarresumen" data-v="${esc(t.id)}">Pagar resumen ${textoPD(sumaPD(falta))}</button>` : ''}</div>`;
     }).join('') || '<div class="g caja m">Agrega tus tarjetas en Ajustes</div>';
     cuerpo += vCreditos(m);
   } else {
     const personas = [...new Set(D.compras.filter(c => c.persona).map(c => c.persona))].sort((a, b) => a.localeCompare(b));
     cuerpo = personas.map(p => {
       const l = delResumen(m, cobrada).filter(q => q.c.persona === p), falta = l.filter(q => !cobrada(q));
-      const total = suma(todasCuotas().filter(q => q.c.persona === p && !cobrada(q)));
-      if (!l.length && !total) return '';
-      return `<div class="g caja col"><div class="r"><span class="tnom">${avatar(p)}<b>${esc(p)}</b></span><span class="tot">${falta.length ? `<b class="verde">${plata(suma(falta))}</b><span class="m">te debe</span>` : l.length ? '<b class="verde">Al día</b>' : '<span class="m">Nada este mes</span>'}</span></div>
-      <div class="m">En total le falta pagarte ${plata(total)}</div>
+      const total = sumaPD(todasCuotas().filter(q => q.c.persona === p && !cobrada(q)));
+      if (!l.length && !hayPD(total)) return '';
+      return `<div class="g caja col"><div class="r"><span class="tnom">${avatar(p)}<b>${esc(p)}</b></span><span class="tot">${falta.length ? `${totPD(sumaPD(falta), 'verde')}<span class="m">te debe</span>` : l.length ? '<b class="verde">Al día</b>' : '<span class="m">Nada este mes</span>'}</span></div>
+      <div class="m">En total le falta pagarte ${textoPD(total)}</div>
       ${l.map(q => linea(q, cobrada(q), 'cobrarcuota', 'Cobrar', tarjeta(q.c.tarjeta).nombre)).join('')}
-      ${falta.length > 1 ? `<button class="btn suave" data-a="cobrarpersona" data-v="${esc(p)}">Cobrar todo ${plata(suma(falta))}</button>` : ''}</div>`;
+      ${falta.length > 1 ? `<button class="btn suave" data-a="cobrarpersona" data-v="${esc(p)}">Cobrar todo ${textoPD(sumaPD(falta))}</button>` : ''}</div>`;
     }).join('') || '<div class="g caja m">Cuando prestes una tarjeta, aquí verás cuánto te debe cada persona</div>';
   }
   return `${titulo('Tarjetas', pildora('nuevacompra', 'Compra'))}
   ${barraMes('mest', 'Resumen de ' + nombreMes(m).toLowerCase())}
-  <section class="hero"><div class="m">Por pagar</div><div class="enorme">${plata(mias + prest)}</div><div class="leyenda"><span><i class="pto fu"></i>Tuyo ${plata(mias)}</span><span><i class="pto ve"></i>De otros ${plata(prest)}</span></div></section>
+  <section class="hero"><div class="m">Por pagar</div><div class="enorme">${todo.p || !todo.u ? plata(todo.p) : dolar(todo.u)}</div>${todo.p && todo.u ? `<div class="grande">+ ${dolar(todo.u)}</div>` : ''}<div class="leyenda"><span><i class="pto fu"></i>Tuyo ${textoPD(mias)}</span><span><i class="pto ve"></i>De otros ${textoPD(prest)}</span></div></section>
   ${deOtros() ? `<div class="g caja">${textoOtros(deOtros())}<div class="m">${deOtros() > 0 ? 'Te lo transfirieron y todavía no lo pagaste por ellos. No está sumado en tu saldo' : 'Pagaste por otros y aún no te transfieren. No está restado de tu saldo'}</div></div>` : ''}
   <div class="seg"><button class="${porPersona ? '' : 'sel'}" data-a="vistat" data-v="tarjeta">Por tarjeta</button><button class="${porPersona ? 'sel' : ''}" data-a="vistat" data-v="persona">Por persona</button></div>
   ${cuerpo}`;
@@ -769,16 +793,22 @@ function vTarjetas() {
 function editarCompra(id, montoInicial) {
   if (!D.tarjetas.length) return editarTarjeta(null);
   const c = D.compras.find(c => c.id === id);
-  const x = c || {tarjeta: D.tarjetas[0].id, desc: '', total: montoInicial || 0, cuotas: 1, desde: 1, primer: moverMes(mesDe(hoy()), 1), fecha: hoy(), persona: '', cat: 'gustos'};
+  const x = c || {tarjeta: D.tarjetas[0].id, desc: '', total: montoInicial || 0, cuotas: 1, desde: 1, primer: moverMes(mesDe(hoy()), 1), fecha: hoy(), persona: '', cat: 'gustos', moneda: 'ARS', repite: false, hasta: ''};
+  const usd = esUsdC(x), radio = (name, val, txt, on) => `<label class="${on ? 'sel' : ''}"><input type="radio" name="${name}" value="${val}" ${on ? 'checked' : ''}>${txt}</label>`;
+  const bajas = c && c.repite ? Array.from({length: 14}, (_, i) => moverMes(mesDe(hoy()), i - 3)).filter(m => m >= c.primer) : [];
   const meses = Array.from({length: 16}, (_, i) => moverMes(mesDe(hoy()), i - 2));
   if (!meses.includes(x.primer)) meses.push(x.primer);
   const personas = [...new Set(D.compras.map(c => c.persona).filter(Boolean))];
   formulario(c ? 'Editar compra' : 'Compra con tarjeta',
     `<label>Tarjeta<select name="tarjeta">${opciones(D.tarjetas, x.tarjeta)}</select></label>` +
     campo('Qué compraste', 'desc', x.desc, 'required maxlength="40"') +
-    `<div class="dos"><label>El monto es<select name="modo"><option value="total">El total</option><option value="cuota">Cada cuota</option></select></label>${dinero('Monto', 'monto', x.total)}</div>
-    <div class="dos">${campo('Cantidad de cuotas', 'cuotas', x.cuotas, 'type="number" inputmode="numeric" min="1" max="60"')}${campo('Empiezo en la cuota', 'desde', x.desde, 'type="number" inputmode="numeric" min="1" max="60"')}</div>
-    <label>En qué resumen me viene esa cuota<select name="primer">${meses.sort().map(m => `<option value="${m}" ${m === x.primer ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></label>
+    `<div class="m">Moneda</div><div class="seg radio">${radio('moneda', 'ARS', 'Pesos', !usd)}${radio('moneda', 'USD', 'Dólares', usd)}</div>
+    <label><span id="etmonto">${usd ? 'Monto en dólares' : 'Monto'}</span><input name="monto" value="${x.total ? (usd ? String(x.total).replace('.', ',') : x.total) : ''}" inputmode="decimal" autocomplete="off"></label>
+    <label class="sw"><span class="txt"><span>Se repite todos los meses</span><span class="m">Para suscripciones como Netflix o Spotify</span></span><input type="checkbox" name="repite" ${x.repite ? 'checked' : ''}></label>
+    <div id="cuotascampos" class="col"${x.repite ? ' hidden' : ''}><div class="dos"><label>El monto es<select name="modo"><option value="total">El total</option><option value="cuota">Cada cuota</option></select></label>${campo('Cantidad de cuotas', 'cuotas', x.cuotas, 'type="number" inputmode="numeric" min="1" max="60"')}</div>
+    ${campo('Empiezo en la cuota', 'desde', x.desde, 'type="number" inputmode="numeric" min="1" max="60"')}</div>
+    ${bajas.length ? `<label id="bajacampo">¿Sigue activa?<select name="hasta"><option value="">Sí, sigue</option>${bajas.map(m => `<option value="${m}" ${m === x.hasta ? 'selected' : ''}>La di de baja: último resumen ${nombreMes(m).toLowerCase()}</option>`).join('')}</select></label>` : ''}
+    <label><span id="etprimer">${x.repite ? 'Desde qué resumen' : 'En qué resumen me viene esa cuota'}</span><select name="primer">${meses.sort().map(m => `<option value="${m}" ${m === x.primer ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></label>
     <label>¿La presté? Escribe a quién (vacío si es tuya)<input name="persona" value="${esc(x.persona)}" maxlength="30" list="personas" autocomplete="off"><datalist id="personas">${personas.map(p => `<option value="${esc(p)}">`).join('')}</datalist></label>
     ${!c || !c.persona ? `<label class="chk"><input type="checkbox" name="div"> Se divide con otra persona</label>
     <div id="divcampos" hidden>${campo('¿Con quién?', 'con', '', 'maxlength="30" list="personas" autocomplete="off"')}${dinero('Su parte (del total)', 'parte', '')}</div>` : ''}
@@ -789,19 +819,22 @@ function editarCompra(id, montoInicial) {
       const d = leerCompra(v);
       if (!d.desc || !d.total) return aviso('Completa qué compraste y el monto');
       if (d.desde > d.cuotas) return aviso('La cuota inicial no puede ser mayor que el total de cuotas');
+      if (d.hasta && d.hasta < d.primer) return aviso('La baja no puede ser antes del primer resumen');
       // dividida: tu parte queda como tuya y la otra como prestada a esa persona, entre las dos suman lo que cobra la tarjeta
       let otra = null;
       if (v.div) {
-        const con = v.con.trim(), parte = num(v.parte) || Math.floor(d.total / 2);
+        const con = v.con.trim(), parte = montoDe(v.parte, d) || mitad(d);
         if (!con) return aviso('Escribe con quién la divides');
         if (d.persona) return aviso('Si la divides, deja vacío "¿La presté?"');
         if (parte <= 0 || parte >= d.total) return aviso('Su parte debe ser menor que el total');
         otra = {...d, desc: `${d.desc} · parte de ${con}`, total: parte, persona: con};
-        d.total -= parte;
+        d.total = esUsdC(d) ? centavos(d.total - parte) : d.total - parte;
       }
       if (c) {
         const movida = Object.keys(c.pagos).length || Object.keys(c.cobros).length;
-        if (movida && ['total', 'cuotas', 'desde', 'primer', 'persona'].some(k => d[k] !== c[k])) return aviso('Ya hay cuotas registradas. Solo puedes cambiar nombre, tarjeta, categoría o fecha');
+        // en lo que se repite se puede cambiar el precio y darla de baja; lo ya pagado queda como se pagó
+        const fijas = c.repite ? ['primer', 'persona'] : ['total', 'cuotas', 'desde', 'primer', 'persona'];
+        if (movida && (fijas.some(k => d[k] !== c[k]) || d.moneda !== (c.moneda || 'ARS') || d.repite !== !!c.repite)) return aviso(c.repite ? 'Ya hay meses registrados. Puedes cambiar el monto o darla de baja, pero no la moneda ni el primer resumen' : 'Ya hay cuotas registradas. Solo puedes cambiar nombre, tarjeta, categoría o fecha');
         Object.assign(c, d);
       } else D.compras.push({id: uid(), creado: Date.now(), pagos: {}, cobros: {}, ...d});
       if (otra) D.compras.push({id: uid(), creado: Date.now() + 1, pagos: {}, cobros: {}, ...otra});
@@ -810,50 +843,82 @@ function editarCompra(id, montoInicial) {
     c ? () => { D.compras = D.compras.filter(k => k.id !== id); listo('Compra borrada. Lo ya pagado sigue en el historial'); } : null);
   vistaPrevia();
 }
+const montoDe = (s, d) => esUsdC(d) ? decimal(s) : num(s);
+const mitad = d => esUsdC(d) ? Math.floor(d.total * 50) / 100 : Math.floor(d.total / 2);
 function leerCompra(v) {
-  const cuotas = Math.min(60, Math.max(1, num(v.cuotas))), monto = num(v.monto);
-  return {tarjeta: v.tarjeta, desc: v.desc.trim(), cuotas, desde: Math.max(1, num(v.desde)), total: v.modo === 'cuota' ? monto * cuotas : monto, primer: v.primer, persona: v.persona.trim(), cat: v.cat, fecha: v.fecha};
+  const moneda = v.moneda === 'USD' ? 'USD' : 'ARS', repite = !!v.repite, monto = montoDe(v.monto, {moneda});
+  const cuotas = repite ? 1 : Math.min(60, Math.max(1, num(v.cuotas)));
+  const total = v.modo === 'cuota' && !repite ? (moneda === 'USD' ? centavos(monto * cuotas) : monto * cuotas) : monto;
+  return {tarjeta: v.tarjeta, desc: v.desc.trim(), cuotas, desde: repite ? 1 : Math.max(1, num(v.desde)), total, primer: v.primer, persona: v.persona.trim(), cat: v.cat, fecha: v.fecha, moneda, repite, hasta: repite ? v.hasta || '' : ''};
 }
 function vistaPrevia() {
   const f = $('#hoja form'), usd = $('#usd');
   if (f && usd) { const c = decimal(f.cotiz.value); usd.textContent = dolar(c ? centavos(num(f.monto.value) / c) : 0); }
+  if (f) f.querySelectorAll('.seg.radio label').forEach(l => l.classList.toggle('sel', l.querySelector('input').checked));
+  previaPago();
   const caja = $('#previa'); if (!f || !caja) return;
   const fd = Object.fromEntries(new FormData(f)), d = leerCompra(fd), dv = $('#divcampos');
+  const cc = $('#cuotascampos'); if (cc) cc.hidden = d.repite;
+  if ($('#bajacampo')) $('#bajacampo').hidden = !d.repite;
+  if ($('#etmonto')) $('#etmonto').textContent = esUsdC(d) ? 'Monto en dólares' : 'Monto';
+  if ($('#etprimer')) $('#etprimer').textContent = d.repite ? 'Desde qué resumen' : 'En qué resumen me viene esa cuota';
   if (dv) {
     dv.hidden = !fd.div;
     // su parte se rellena sola con la mitad hasta que la escribas tú
     if (fd.div && event && event.target && event.target.name === 'parte') f.parte.dataset.manual = '1';
-    if (fd.div && !f.parte.dataset.manual) f.parte.value = d.total ? Math.floor(d.total / 2) : '';
+    if (fd.div && !f.parte.dataset.manual) f.parte.value = d.total ? String(mitad(d)).replace('.', ',') : '';
     if (fd.div && d.total) {
-      const parte = num(f.parte.value) || Math.floor(d.total / 2), n = cuotasDe({...d, total: d.total - parte}).length;
-      caja.textContent = `Tu parte ${plata(d.total - parte)} · parte de ${fd.con.trim() || 'la otra persona'} ${plata(parte)}. ${n === 1 ? '1 cuota' : n + ' cuotas'}; entre las dos suman ${plata(d.total)}.`; return;
+      const parte = montoDe(f.parte.value, d) || mitad(d), tuya = esUsdC(d) ? centavos(d.total - parte) : d.total - parte, n = d.repite ? 0 : cuotasDe({...d, total: tuya}).length;
+      caja.textContent = `Tu parte ${montoC(d, tuya)} · parte de ${fd.con.trim() || 'la otra persona'} ${montoC(d, parte)}. ${d.repite ? 'Cada mes' : n === 1 ? '1 cuota' : n + ' cuotas'}; entre las dos suman ${montoC(d, d.total)}.`; return;
     }
   }
   if (!d.total || d.desde > d.cuotas) { caja.textContent = 'No se descuenta de tu saldo hasta que marques la cuota como pagada'; return; }
+  if (d.repite) { caja.textContent = `${montoC(d, d.total)} cada mes, desde el resumen de ${nombreMes(d.primer).toLowerCase()}${d.hasta ? ' hasta el de ' + nombreMes(d.hasta).toLowerCase() : ''}. No se descuenta hasta que lo pagues.`; return; }
   const l = cuotasDe(d);
-  caja.textContent = `${l.length === 1 ? '1 cuota' : l.length + ' cuotas'} de ${plata(l[0].monto)} · de ${nombreMes(l[0].mes).toLowerCase()} a ${nombreMes(l[l.length - 1].mes).toLowerCase()}. No se descuenta hasta que la pagues.`;
+  caja.textContent = `${l.length === 1 ? '1 cuota' : l.length + ' cuotas'} de ${montoC(d, l[0].monto)} · de ${nombreMes(l[0].mes).toLowerCase()} a ${nombreMes(l[l.length - 1].mes).toLowerCase()}. No se descuenta hasta que la pagues.`;
 }
 
 // pagar a la tarjeta (gasto) o cobrar a quien se la presté (ingreso)
 function registrarCuotas(lista, cobro) {
   if (!lista.length) return;
-  const total = suma(lista), uno = lista.length === 1;
+  const lp = lista.filter(q => !esUsdC(q.c)), lu = lista.filter(q => esUsdC(q.c)), uno = lista.length === 1 && lp.length === 1, total = sumaPD(lista);
+  const monUsd = D.monederos.filter(w => w.moneda === 'USD');
+  const radio = (val, txt, on) => `<label class="${on ? 'sel' : ''}"><input type="radio" name="conusd" value="${val}" ${on ? 'checked' : ''}>${txt}</label>`;
+  const salePesos = `<label>${cobro ? 'Entra en' : 'Sale de'}<select name="mon">${opciones(enPesos(), ui.mon)}</select></label>`;
+  const bloquePesos = lp.length ? (lu.length ? `<div class="g caja col"><div class="r"><b>En pesos</b><b>${plata(suma(lp))}</b></div>${salePesos}</div>` : salePesos) : '';
+  const bloqueUsd = lu.length ? `<div class="g caja col pagousd" data-usd="${centavos(suma(lu))}" data-dir="${cobro ? 'entran en' : 'salen de'}"><div class="r"><b>En dólares</b><b>${dolar(suma(lu))}</b></div>
+    ${monUsd.length ? `<div class="m">${cobro ? 'Te pagó con' : 'Los pago con'}</div><div class="seg radio">${radio('ARS', 'Pesos', true)}${radio('USD', 'Dólares', false)}</div>` : '<input type="hidden" name="conusd" value="ARS">'}
+    <div id="usdpesos" class="col">${campoDec(cobro ? 'A cuánto el dólar' : 'A cuánto el dólar (lo dice tu resumen)', 'cotiz', '')}${lp.length ? '' : salePesos}<div class="g caja m" id="pagousd">Escribe a cuánto el dólar</div></div>
+    ${monUsd.length ? `<div id="usddolares" class="col" hidden><label>${cobro ? 'Entra en' : 'Sale de'}<select name="monu">${opciones(monUsd, monUsd[0].id)}</select></label></div>` : ''}</div>` : '';
   formulario(cobro ? 'Registrar cobro' : 'Pagar tarjeta',
-    `<div class="g caja">${lista.map(q => `<div class="r"><span>${esc(q.c.desc)} <span class="m">${q.k}/${q.c.cuotas}</span></span><b>${plata(q.monto)}</b></div>`).join('')}</div>
-    ${!cobro && lista.some(q => q.c.persona) ? `<div class="m">Tuyo ${plata(suma(lista.filter(q => !q.c.persona)))} · De otros ${plata(suma(lista.filter(q => q.c.persona)))} (no toca tu saldo)</div>` : ''}${cobro ? '<div class="m">Es dinero de otra persona: no cambia tu saldo ni tus ingresos</div>' : ''}
-    ${uno ? dinero('Monto', 'monto', total) : ''}<label>${cobro ? 'Entra en' : 'Sale de'}<select name="mon">${opciones(enPesos(), ui.mon)}</select></label>${campo('Fecha', 'fecha', hoy(), 'type="date" required')}`,
+    `<div class="g caja">${lista.map(q => `<div class="r"><span>${esc(q.c.desc)} <span class="m">${cortaCuota(q)}</span></span><b>${montoC(q.c, q.monto)}</b></div>`).join('')}</div>
+    ${!cobro && lista.some(q => q.c.persona) ? `<div class="m">Tuyo ${textoPD(sumaPD(lista.filter(q => !q.c.persona)))} · De otros ${textoPD(sumaPD(lista.filter(q => q.c.persona)))} (no toca tu saldo)</div>` : ''}${cobro ? '<div class="m">Es dinero de otra persona: no cambia tu saldo ni tus ingresos</div>' : ''}
+    ${uno ? dinero('Monto', 'monto', total.p) : ''}${bloquePesos}${bloqueUsd}${campo('Fecha', 'fecha', hoy(), 'type="date" required')}`,
     v => {
       if (!v.fecha || (uno && !num(v.monto))) return aviso('Completa el monto y la fecha');
+      const enDolares = lu.length && v.conusd === 'USD', cotiz = decimal(v.cotiz || '');
+      if (lu.length && !enDolares && !cotiz) return aviso('Escribe a cuánto el dólar');
+      if (enDolares && !v.monu) return aviso('Elige el monedero en dólares');
       lista.forEach((q, i) => {
-        const mid = uid();
+        const mid = uid(), usd = esUsdC(q.c);
         const cid = cobro ? categoriaFija('cobrotarjeta', 'ingreso', 'Cobro tarjeta', '🤝', '#8ff0cf')
           : q.c.persona || !D.categorias.some(k => k.id === q.c.cat) ? categoriaFija('prestada', 'gasto', 'Tarjeta prestada', '💳', '#7cc4ff') : q.c.cat;
-        D.movimientos.push({id: mid, ajeno: cobro || !!q.c.persona, creado: Date.now() + i, tipo: cobro ? 'ingreso' : 'gasto', monto: uno ? num(v.monto) : q.monto, mon: v.mon, cat: cid, fecha: v.fecha,
-          nota: `${cobro ? q.c.persona + ' · ' : ''}${tarjeta(q.c.tarjeta).nombre} · ${q.c.desc} ${q.k}/${q.c.cuotas}`});
+        const monto = !usd ? (uno ? num(v.monto) : q.monto) : enDolares ? q.monto : Math.round(q.monto * cotiz);
+        D.movimientos.push({id: mid, ajeno: cobro || !!q.c.persona, creado: Date.now() + i, tipo: cobro ? 'ingreso' : 'gasto', monto, mon: usd && enDolares ? v.monu : v.mon, cat: cid, fecha: v.fecha,
+          nota: `${cobro ? q.c.persona + ' · ' : ''}${tarjeta(q.c.tarjeta).nombre} · ${q.c.desc} ${cortaCuota(q)}${usd && !enDolares ? ` · ${dolar(q.monto)} a ${pesos(cotiz)}` : ''}`});
         (cobro ? q.c.cobros : q.c.pagos)[q.k] = mid;
       });
       listo(cobro ? 'Cobro registrado' : 'Pago registrado');
-    }, null, `${cobro ? 'Registrar cobro' : 'Marcar como pagado'}${uno ? '' : ' ' + plata(total)}`);
+    }, null, `${cobro ? 'Registrar cobro' : 'Marcar como pagado'}${uno ? '' : ' ' + textoPD(total)}`);
+  previaPago();
+}
+// cuánto son en pesos los dólares de la tarjeta
+function previaPago() {
+  const f = $('#hoja form'), caja = $('#pagousd'); if (!f || !caja) return;
+  const enDolares = f.elements.conusd && f.querySelector('input[name="conusd"]:checked') ? f.querySelector('input[name="conusd"]:checked').value === 'USD' : false;
+  $('#usdpesos').hidden = enDolares; if ($('#usddolares')) $('#usddolares').hidden = !enDolares;
+  const bloque = caja.closest('.pagousd'), usd = +bloque.dataset.usd, cotiz = decimal(f.elements.cotiz.value), w = f.elements.mon && mon(f.elements.mon.value);
+  caja.textContent = cotiz ? `Son ${plata(Math.round(usd * cotiz))}${w ? ` que ${bloque.dataset.dir} ${w.nombre}` : ''}` : 'Escribe a cuánto el dólar';
 }
 function cuotaToque(v, cobro) {
   const [cid, k] = v.split('|'), q = todasCuotas().find(q => q.c.id === cid && q.k === +k);
