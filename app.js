@@ -121,6 +121,8 @@ function completar(d) {
   if (!Array.isArray(d.semanales)) d.semanales = [];
   if (!Array.isArray(d.creditos)) d.creditos = [];
   d.avisos = {...AVISOS_INI, ...(d.avisos || {})};
+  // guía de uso: qué temas ya vio (el aviso flotante sale hasta que los vea todos)
+  d.guia = {vistos: [], ...(d.guia || {})};
   // apartado de dinero que se administra: solo para quien ya tenía el monedero de su emprendimiento original
   if (d.auto === undefined && d.monederos.some(w => w.id === 'trainer')) d.auto = {persona: '', semanal: 0, cuota: 0, gas: 0, movs: []};
   if (d.dolares && !d.dolares.sumas) d.dolares.sumas = [];
@@ -205,6 +207,8 @@ const ICON = {
   carrito: '<path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
   rayo: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>',
   bus: '<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14"/><path d="M8 18v2M16 18v2"/><circle cx="8.5" cy="14.5" r=".8"/><circle cx="15.5" cy="14.5" r=".8"/>',
+  play: '<path d="M8 5.5v13l11-6.5z"/>',
+  foco: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0012 3z"/>',
   brillo: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.6 1.6.7-1.6.7L19 21l-.7-1.6-1.6-.7 1.6-.7z"/>',
   pesa: '<path d="M6.5 8v8M17.5 8v8M3.5 10v4M20.5 10v4M6.5 12h11"/>',
   tarjeta: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
@@ -286,7 +290,10 @@ const imagen = w => 'img/' + (IMAGENES[w.img] || 'corazon.png');
 const barraMes = (accion = 'mes', titulo = nombreMes(ui.mes)) => `<div class="mesnav"><button data-a="${accion}" data-v="-1" aria-label="Mes anterior">${ico('izq', 20)}</button><h2>${titulo}</h2><button data-a="${accion}" data-v="1" aria-label="Mes siguiente">${ico('der', 20)}</button></div>`;
 const barra = (p, color) => `<div class="barra"><i style="width:${Math.min(100, Math.max(0, p))}%;background:${color}"></i></div>`;
 const emo = c => `<span class="emo" style="${tinte(fuerte(c.color))}">${icono(c, 19)}</span>`;
-const titulo = (t, boton = '') => `<div class="tit"><h1>${t}</h1>${boton}</div>`;
+// el ? de cada pantalla abre la guía en el tema de esa pantalla
+const AYUDA = {'Historial': 'historial', 'Tarjetas': 'tarjetas', 'Mis metas': 'metas', 'Pagos': 'pagos', 'Ajustes': ''};
+const ayuda = k => `<button class="ayuda" data-a="guiaayuda" data-v="${k}" aria-label="Cómo se usa">?</button>`;
+const titulo = (t, boton = '') => `<div class="tit"><h1>${t}</h1>${t in AYUDA ? `<span class="titd">${ayuda(AYUDA[t])}${boton}</span>` : boton}</div>`;
 const pildora = (accion, texto, v = '') => `<button class="pill" data-a="${accion}"${v ? ` data-v="${esc(v)}"` : ''}>${ico('mas', 15)}${texto}</button>`;
 const flecha = () => `<span class="chev">${ico('der', 17)}</span>`;
 
@@ -350,7 +357,7 @@ function vInicio() {
   const extras = [aho ? `Ahorro ${vista(aho)}` : '', tr ? `Pasaste ${tr > 0 ? '+' : ''}${vista(tr)}` : '', caja ? `De otros ${caja > 0 ? '+' : ''}${vista(caja)}` : ''].filter(Boolean);
   const nPend = pendientesInicio().length;
   const ultimos = ordenados(delMes(ui.mes, ui.mon, true)).slice(0, 3);
-  return `<div class="cabeza">${barraMes()}${burbuja()}</div>
+  return `<div class="cabeza">${barraMes()}<span class="titd">${burbuja()}${ayuda('gastos')}</span></div>
   ${bloqueado ? '<div class="g caja alerta">No se pueden leer o guardar tus datos. No anotes nada todavía y restaura una copia desde Ajustes.</div>' : ''}
   <section class="queda"><div class="m">${ui.mon ? esc(mon(ui.mon).nombre) + ' · ' : ''}Te queda</div><div class="enorme">${vista(queda)}</div>
     <div class="barrita"><i style="width:${p}%"></i></div>
@@ -461,19 +468,20 @@ function vAjustes() {
   if (ui.sub === 'gastos') return `${volver('Categorías de gastos')}<div class="g caja col">${lista('gasto')}</div><button class="g btn mini" data-a="nuevacat" data-v="gasto">+ Crear categoría de gasto</button>`;
   if (ui.sub === 'ingresos') return `${volver('Categorías de ingresos')}<div class="g caja col">${lista('ingreso')}</div><button class="g btn mini" data-a="nuevacat" data-v="ingreso">+ Crear categoría de ingreso</button>`;
   return `${titulo('Ajustes')}
+  <button class="g caja fila guiafila${guiaVista() ? '' : ' nueva'}" data-a="guia"><span class="emo" style="${tinte('#d81b72')}">${ico('libro', 19)}</span><span class="txt"><span><b>Cómo usar Russ Wallet</b>${guiaVista() ? '' : '<span class="nuevo">NUEVO</span>'}</span><span class="m">Una guía corta de cada pantalla</span></span>${flecha()}</button>
   <button class="g caja perfil" data-a="nombre">${avatar(D.nombre)}<span class="txt"><b>${esc(D.nombre)}</b><span class="m">Tu nombre · tocar para cambiarlo</span></span>${flecha()}</button>
   ${cajaAvisos()}
   <h2 class="grupo">Mi plata</h2><div class="g caja col">${fila('sub', 'monederos', 'cartera', 'Monederos', cuantos(D.monederos.length, 'monedero', 'monederos'), '#1f9d63')}${fila('sub', 'tarjetas', 'tarjeta', 'Tarjetas', cuantos(D.tarjetas.length, 'tarjeta', 'tarjetas'), '#2f8fc0')}${fila('sub', 'gastos', 'etiqueta', 'Categorías de gastos', cuantos(cats('gasto').length, 'categoría', 'categorías'), '#d81b72')}${fila('sub', 'ingresos', 'moneda', 'Categorías de ingresos', cuantos(cats('ingreso').length, 'categoría', 'categorías'), '#c08a14')}</div>
-  <h2 class="grupo">Copia de seguridad</h2><div class="g caja col">${fila('exportar', '', 'descarga', 'Guardar una copia', D.respaldo ? 'Última copia: ' + fechaCorta(D.respaldo) : 'Todavía no hiciste ninguna')}${fila('importar', '', 'subir', 'Restaurar una copia', '')}</div>
+  <h2 class="grupo" id="copia">Copia de seguridad</h2><div class="g caja col">${fila('exportar', '', 'descarga', 'Guardar una copia', D.respaldo ? 'Última copia: ' + fechaCorta(D.respaldo) : 'Todavía no hiciste ninguna')}${fila('importar', '', 'subir', 'Restaurar una copia', '')}</div>
   <div class="m nota">Tus datos viven solo en este celular. Guarda una copia cada tanto en Drive o envíatela.</div>
-  ${PRUEBA ? `<h2 class="grupo">Copia de prueba</h2><div class="g caja col">${fila('verbien', '', 'casa', 'Ver la bienvenida nueva', 'Si la terminas, reemplaza los datos de ejemplo')}${fila('demo', '', 'pasar', 'Volver a los datos de ejemplo', 'Borra lo que anotaste en esta prueba')}</div>` : ''}`;
+  ${PRUEBA ? `<h2 class="grupo">Copia de prueba</h2><div class="g caja col">${fila('verbien', '', 'casa', 'Ver la bienvenida nueva', 'Si la terminas, reemplaza los datos de ejemplo')}${fila('demo', '', 'pasar', 'Volver a los datos de ejemplo', 'Borra lo que anotaste en esta prueba')}${fila('guiareset', '', 'brillo', 'Ver el aviso de la guía otra vez', 'Como si nunca la hubieras visto')}</div>` : ''}`;
 }
 
 function pintar() {
   const v = {inicio: vInicio, auto: vAuto, movs: vMovs, tarjetas: vTarjetas, metas: vMetas, pagos: vPagos, ajustes: vAjustes}[ui.tab];
   const caja = $('#vista'), arriba = caja.dataset.tab === ui.tab ? caja.scrollTop : 0;
   caja.innerHTML = (PRUEBA ? '<div class="prueba">Copia de prueba con datos de ejemplo · tu app de siempre no cambia</div>' : '') + v(); caja.dataset.tab = ui.tab; caja.scrollTop = arriba;
-  $('#acc').innerHTML = ui.tab === 'inicio' || ui.tab === 'movs' ? `<button class="menos" data-a="nuevo" data-v="gasto" aria-label="Anotar gasto">${ico('menos', 32)}</button>${D.monederos.length > 1 ? `<button class="pasar" data-a="nuevo" data-v="transfer" aria-label="Pasar entre monederos">${ico('pasar', 19)}<span>Pasar</span></button>` : ''}<button class="mas" data-a="nuevo" data-v="ingreso" aria-label="Anotar ingreso">${ico('mas', 32)}</button>` : '';
+  $('#acc').innerHTML = (ui.tab === 'inicio' && !guiaVista() && $('#guiaf').hidden ? `<button class="guiab" data-a="guiaempezar" aria-label="Aprende a usar la app"><span>Aprende a usarla</span><i>${ico('brillo', 24)}</i></button>` : '') + (ui.tab === 'inicio' || ui.tab === 'movs' ? `<button class="menos" data-a="nuevo" data-v="gasto" aria-label="Anotar gasto">${ico('menos', 32)}</button>${D.monederos.length > 1 ? `<button class="pasar" data-a="nuevo" data-v="transfer" aria-label="Pasar entre monederos">${ico('pasar', 19)}<span>Pasar</span></button>` : ''}<button class="mas" data-a="nuevo" data-v="ingreso" aria-label="Anotar ingreso">${ico('mas', 32)}</button>` : '');
   $('#nav').innerHTML = [['inicio', 'casa', 'Inicio'], ['movs', 'lista', 'Historial'], ['tarjetas', 'tarjeta', 'Tarjetas'], ['metas', 'cerdito', 'Metas'], ['pagos', 'calendario', 'Pagos'], ['ajustes', 'ajustes', 'Ajustes']].map(([k, i, n]) => `<button class="${ui.tab === k || (ui.tab === 'auto' && k === 'inicio') ? 'sel' : ''}" data-a="tab" data-v="${k}">${ico(i, 22)}<span>${n}</span></button>`).join('');
 }
 
@@ -1002,6 +1010,7 @@ function bienvenida(previa) {
     D.monederos = (mons.length ? mons : [st.mons[0]]).map((w, i) => ({id: i ? uid() : 'personal', nombre: w.nombre.trim() || 'Personal', img: w.img, inicial: 0}));
     D.tarjetas = conTarjetas ? elegidas().map(t => ({id: uid(), nombre: t.nombre, color: t.color})) : [];
     listo('¡Listo!');
+    flotante();
   };
   abrir('Te doy la bienvenida', '<div class="bcuerpo"></div>', {
     bsig: () => {
@@ -1043,12 +1052,112 @@ function bienvenida(previa) {
   dibujar();
 }
 
+
+/* ---------- guía de uso ---------- */
+const GUIA = [
+  {id: 'gastos', ic: 'mas', col: '#d81b72', t: 'Anota un gasto', s: 'Es lo que más vas a usar.', nom: 'Gastos e ingresos', sub: 'Los botones −, + y Pasar', pasos: [
+    ['Toca −', 'El círculo fucsia de abajo, en Inicio o en Historial.'],
+    ['Escribe el monto', 'Elige de qué monedero sale y la categoría.'],
+    ['Toca Guardar', 'Y ya queda en tu Historial.'],
+    ['Para lo que entra, toca +', 'Funciona igual, en verde.'],
+    ['Pasar mueve plata', 'De un monedero a otro, sin contarlo como gasto.']],
+    tip: 'Si lo pagaste con tarjeta, toca Con tarjeta al elegir la categoría.', ir: 'Probarlo ahora'},
+  {id: 'historial', ic: 'lista', col: '#e0762b', t: 'Historial', nom: 'Historial', sub: 'Ver y corregir lo que anotaste', pasos: [
+    ['Mira cada mes', 'Con las flechas de arriba cambias de mes.'],
+    ['Filtra por monedero', 'Toca Todos o el nombre de un monedero.'],
+    ['Corrige un movimiento', 'Tócalo, cambia lo que haga falta y toca Guardar.'],
+    ['Borra un movimiento', 'Tócalo y toca Borrar dos veces.']],
+    tip: 'Arriba ves cuánto entró y cuánto gastaste en el mes.', ir: 'Ir al Historial'},
+  {id: 'tarjetas', ic: 'tarjeta', col: '#2f8fc0', t: 'Tarjetas y cuotas', nom: 'Tarjetas y cuotas', sub: 'En pesos, en dólares y prestadas', pasos: [
+    ['Anota la compra', 'Toca − y elige Con tarjeta, o en Tarjetas toca + Compra.'],
+    ['Elige tarjeta y cuotas', 'Si la pagaste en dólares, cambia la moneda a Dólares.'],
+    ['Netflix, Spotify y otras', 'Prende “Se repite todos los meses” y aparece sola cada mes.'],
+    ['¿Prestaste la tarjeta?', 'Escribe a quién en la compra. Su parte va aparte y la cobras con Cobrar.'],
+    ['Llega el resumen', 'Toca Pagar resumen y elige de qué monedero sale.']],
+    tip: 'Los pesos y los dólares se muestran por separado, nunca sumados.', ir: 'Ir a Tarjetas'},
+  {id: 'metas', ic: 'meta', col: '#c08a14', t: 'Metas y dólares', nom: 'Metas y dólares', sub: 'Ahorrar y apartar plata', pasos: [
+    ['Crea una meta', 'Toca + Meta: para qué ahorras, cuánto quieres juntar y para cuándo.'],
+    ['Aparta plata', 'Toca Apartar en la meta y la plata queda reservada.'],
+    ['¿La necesitas?', 'Toca Retirar y vuelve a estar libre.'],
+    ['Ahorro en dólares', 'Está arriba de todo. Cuando compres, toca Compré dólares.']],
+    tip: 'Apartar no saca la plata del monedero, solo la marca como reservada.', ir: 'Ir a Metas'},
+  {id: 'pagos', ic: 'calendario', col: '#7a5bd6', t: 'Pagos', nom: 'Pagos', sub: 'Fijos, semanales, me deben y debo', pasos: [
+    ['Agrega tus pagos fijos', 'Toca + Pago: alquiler, servicios o cuotas, con el día que vencen.'],
+    ['Márcalos cada mes', 'Toca el círculo de la izquierda cuando lo pagas.'],
+    ['Pagos semanales', 'Toca + Agregar pago semanal. Cada semana tocas Pagar.'],
+    ['Me deben y Debo', 'Toca + Agregar. Cuando te paguen o pagues, toca Cobrar o Pagar.']],
+    tip: 'Lo que ya venció se ve en rojo.', ir: 'Ir a Pagos'},
+  {id: 'avisos', ic: 'campana', col: '#1f9d63', t: 'Avisos al celular', nom: 'Avisos al celular', sub: 'Cómo activarlos', pasos: [
+    ['Si tienes iPhone', 'Primero agrega Russ Wallet a la pantalla de inicio desde Compartir.'],
+    ['Actívalos', 'En Ajustes, toca Avisos al celular y acepta el permiso.'],
+    ['Elige la hora', 'Te aviso de tarjetas y pagos a la hora que elijas.'],
+    ['Elige qué te aviso', 'Prende o apaga cada tipo de aviso.']],
+    tip: 'Al tocar un aviso, la app se abre justo en ese pago.', ir: 'Ir a los avisos'},
+  {id: 'copia', ic: 'descarga', col: '#6d656a', t: 'Copia de seguridad', nom: 'Copia de seguridad', sub: 'Guardar y pasar a otro celular', pasos: [
+    ['Guarda una copia', 'En Ajustes, toca Guardar una copia y mándala a Drive o a tu correo.'],
+    ['Hazlo cada tanto', 'Tus datos viven solo en este celular.'],
+    ['¿Celular nuevo?', 'Abre la app, toca Restaurar una copia y elige el archivo.']],
+    tip: 'Restaurar reemplaza todo lo que hay en ese celular.', ir: 'Ir a la copia'}
+];
+const vistos = () => { if (!D.guia || !Array.isArray(D.guia.vistos)) D.guia = {vistos: []}; return D.guia.vistos; };
+const guiaVista = () => GUIA.every(g => vistos().includes(g.id));
+function marcarTema(id) {
+  if (vistos().includes(id)) return;
+  vistos().push(id); guardar(true);
+}
+// cada tema lleva a su pantalla
+function guiaIr(id) {
+  cerrar();
+  if (id === 'gastos') { globales.tab('inicio'); return anotar('gasto'); }
+  const tab = {historial: 'movs', tarjetas: 'tarjetas', metas: 'metas', pagos: 'pagos', avisos: 'ajustes', copia: 'ajustes'}[id];
+  globales.tab(tab);
+  if (id === 'avisos' || id === 'copia') { const e = document.getElementById(id); if (e) e.scrollIntoView({block: 'start'}); }
+}
+const guiaAcc = {
+  guiatema: b => guiaTema(+b.dataset.v),
+  guiaindice: () => guiaIndice(),
+  guiair: b => guiaIr(b.dataset.v),
+  guiafin: () => { cerrar(); pintar(); aviso('¡Listo! La guía queda en Ajustes'); }
+};
+function guiaIndice() {
+  abrir('Cómo usar Russ Wallet', `<div class="m">Toca un tema para ver los pasos.</div>
+  <button class="gempieza" data-a="guiatema" data-v="0"><span class="txt"><span class="etq">Empieza por acá</span><b>Un gasto en 2 toques</b><span>Toca −, escribe el monto y elige la categoría.</span></span><span class="gbot"><i class="gm">${ico('menos', 20)}</i><i class="gp">${ico('mas', 20)}</i></span></button>
+  <div class="g caja col">${GUIA.map((g, i) => `<button class="fila" data-a="guiatema" data-v="${i}"><span class="emo" style="${tinte(g.col)}">${ico(g.ic, 19)}</span><span class="txt"><span>${esc(g.nom)}${vistos().includes(g.id) ? ` <span class="verde">${ico('check', 14)}</span>` : ''}</span><span class="m">${esc(g.sub)}</span></span>${flecha()}</button>`).join('')}</div>`, guiaAcc);
+  $('#hoja').classList.add('guia');
+}
+function guiaTema(i) {
+  const g = GUIA[i], ant = GUIA[i - 1], sig = GUIA[i + 1];
+  marcarTema(g.id);
+  const cab = g.id === 'gastos'
+    ? `<h2 class="gtit">${esc(g.t)}</h2><div class="m">${esc(g.s)}</div><div class="gdemo"><div><i class="gm late">${ico('menos', 30)}</i><span class="rosa">Gasto</span></div><div><i class="gp">${ico('mas', 30)}</i><span class="verde">Ingreso</span></div></div>`
+    : `<div class="gcab"><span class="emo grande" style="${tinte(g.col)}">${ico(g.ic, 24)}</span><span><h2 class="gtit">${esc(g.t)}</h2><span class="m">${g.pasos.length} pasos</span></span></div>`;
+  abrir(`<span class="gpaso">Tema ${i + 1} de ${GUIA.length}</span>`, `<div class="gprog">${GUIA.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
+  ${cab}
+  <ol class="gpasos" style="--c:${g.col}">${g.pasos.map(([t, s]) => `<li><b>${esc(t)}</b><span>${esc(s)}</span></li>`).join('')}</ol>
+  <div class="gtip">${ico('foco', 20)}<span>${esc(g.tip)}</span></div>
+  <button class="btn gir" data-a="guiair" data-v="${g.id}">${esc(g.ir)}</button>
+  <div class="r gnav">${ant ? `<button data-a="guiatema" data-v="${i - 1}">‹ ${esc(ant.nom)}</button>` : '<span></span>'}${sig ? `<button class="fuc" data-a="guiatema" data-v="${i + 1}">${esc(sig.nom)} ›</button>` : `<button class="fuc" data-a="guiafin">Terminar la guía ✓</button>`}</div>
+  <button class="gtodos" data-a="guiaindice">Ver todos los temas</button>`, guiaAcc);
+  $('#hoja').classList.add('guia');
+}
+// aviso flotante al abrir la app, hasta que vea la guía entera
+function flotante() {
+  if (guiaVista() || bloqueado || !D.nombre) return;
+  $('#guiaf').innerHTML = `<div class="gcard" role="dialog" aria-label="Aprendamos a usar la app"><button class="gx" data-a="guiaahora" aria-label="Cerrar">${ico('x', 18)}</button>
+    <span class="gchispa">${ico('brillo', 34)}</span>
+    <h2>¡Aprendamos a usarla!</h2><p>En 1 minuto te muestro cómo anotar gastos, tarjetas y pagos.</p>
+    <button class="gver" data-a="guiaempezar">${ico('play', 18)}Ver cómo funciona</button>
+    <button class="gno" data-a="guiaahora">Ahora no</button></div>`;
+  $('#guiaf').hidden = false; pintar();
+}
+function cerrarFlotante() { $('#guiaf').hidden = true; $('#guiaf').innerHTML = ''; pintar(); }
+
 /* ---------- hojas ---------- */
 let hoja = {};
 function abrir(titulo, html, acciones = {}) {
   hoja = acciones;
   $('#hoja').innerHTML = `<div><div class="r"><h1>${titulo}</h1><button class="x" data-a="cerrar" aria-label="Cerrar">${ico('x', 20)}</button></div>${html}</div>`;
-  $('#hoja').classList.remove('anotar', 'bienv');
+  $('#hoja').classList.remove('anotar', 'bienv', 'guia');
   $('#hoja').hidden = false; $('#hoja').scrollTop = 0;
 }
 function cerrar() { $('#hoja').hidden = true; $('#hoja').innerHTML = ''; hoja = {}; }
@@ -1470,7 +1579,7 @@ function cajaAvisos() {
   const estado = {activo: 'Activados en este celular', apagado: 'Apagados en este celular', iphone: 'En iPhone, primero agrega la app a la pantalla de inicio', bloqueado: 'Bloqueados en la configuración del celular', 'sin-soporte': 'Este navegador no permite avisos', prueba: 'En la copia de prueba no se activan'}[e];
   const tog = on => `<span class="tog${on ? ' on' : ''}" role="switch" aria-checked="${on}"></span>`;
   const fila = (accion, v, ic, color, t, s, der) => `<button class="fila" data-a="${accion}" data-v="${v}"><span class="emo" style="${tinte(color)}">${ico(ic, 19)}</span><span class="txt"><span>${t}</span>${s ? `<span class="m${accion === 'avisos' && e === 'activo' && !error ? ' verde' : error && accion === 'avisos' ? ' rojo' : ''}">${s}</span>` : ''}</span>${der}</button>`;
-  return `<h2 class="grupo">Avisos al celular <span class="nuevo">NUEVO</span></h2>
+  return `<h2 class="grupo" id="avisos">Avisos al celular <span class="nuevo">NUEVO</span></h2>
   <div class="g caja col">${fila('avisos', '', 'campana', '#d81b72', 'Avisos al celular', error ? 'No se pudieron poner al día. Se vuelve a intentar cuando tengas internet.' : estado, tog(e === 'activo'))}${fila('avhora', '', 'reloj', '#7d7479', 'Hora de los avisos', '', `<b class="fuc">${esc(a.hora)}</b>${flecha()}`)}</div>
   <div class="m etq">Qué te aviso</div>
   <div class="g caja col">${AV_TIPOS.map(([k, ic, t, s, col]) => fila('avtipo', k, ic, col, t, s, tog(a[k]))).join('')}</div>
@@ -1577,6 +1686,11 @@ const globales = {
   vercredito: () => { const c = creditoAuto(); ui.tab = 'tarjetas'; ui.vistaT = 'tarjeta'; ui.mesT = mesDe(vencCred(c, cuotaActual(c))); pintar(); $('#vista').scrollTop = 1e5; },
   mios: v => { ui.abiertaT = ui.abiertaT === v ? '' : v; pintar(); },
   pendientes: verPendientes,
+  guia: () => guiaIndice(),
+  guiaayuda: v => { const i = GUIA.findIndex(g => g.id === v); i < 0 ? guiaIndice() : guiaTema(i); },
+  guiaempezar: () => { cerrarFlotante(); guiaTema(0); },
+  guiaahora: () => cerrarFlotante(),
+  guiareset: () => { D.guia = {vistos: []}; guardar(true); globales.tab('inicio'); flotante(); },
   sub: v => { ui.sub = v; pintar(); $('#vista').scrollTop = 0; },
   ira: v => { const e = document.getElementById(v); if (e) e.scrollIntoView({behavior: 'smooth', block: 'start'}); },
   verbien: () => bienvenida(true),
@@ -1590,7 +1704,7 @@ const globales = {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a;
-  if (a === 'actualizar' || a === 'despues') return globales[a]();
+  if (a === 'actualizar' || a === 'despues' || (b.closest('#guiaf') && globales[a])) return globales[a]();
   if (a === 'cerrar') { if (hoja.cerrar) return hoja.cerrar(); cerrar(); if (!D.nombre) bienvenida(); return; }
   if (!$('#hoja').hidden && hoja[a]) return hoja[a](b);
   if (globales[a]) globales[a](b.dataset.v);
@@ -1619,6 +1733,7 @@ if (primeraVez) bienvenida();
 else {
   const ir = /[?&]ir=([a-z]+)(?:&v=([^&#]*))?/.exec(location.search);
   if (ir) { try { history.replaceState(null, '', location.pathname); } catch (e) {} try { abrirDesdeAviso(ir[1], decodeURIComponent(ir[2] || '')); } catch (e) {} }
+  else flotante();
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 /* ---------- nuevas versiones ---------- */
