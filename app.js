@@ -104,6 +104,8 @@ const valido = d => d && d.version === 1 && ['monederos','categorias','movimient
 
 // quien ya usaba la app antes de las tarjetas conserva todo y recibe las suyas
 const AGUINALDO = {id: 'aguinaldo', tipo: 'ingreso', nombre: 'Aguinaldo', emo: '🎁', color: '#7cc4ff', limite: 0, meses: [7, 12]};
+// avisos al celular: hora y qué tipos van (el de anotar gastos viene apagado)
+const AVISOS_INI = {hora: '10:00', tarjetas: true, fijos: true, deben: true, semanales: true, gastos: false};
 // algunas categorías solo se ofrecen en ciertos meses
 const enTemporada = (c, fecha) => !c.meses || c.meses.includes(+fecha.slice(5, 7));
 
@@ -118,6 +120,7 @@ function completar(d) {
   if (!Array.isArray(d.compras)) d.compras = [];
   if (!Array.isArray(d.semanales)) d.semanales = [];
   if (!Array.isArray(d.creditos)) d.creditos = [];
+  d.avisos = {...AVISOS_INI, ...(d.avisos || {})};
   // apartado de dinero que se administra: solo para quien ya tenía el monedero de su emprendimiento original
   if (d.auto === undefined && d.monederos.some(w => w.id === 'trainer')) d.auto = {persona: '', semanal: 0, cuota: 0, gas: 0, movs: []};
   if (d.dolares && !d.dolares.sumas) d.dolares.sumas = [];
@@ -141,11 +144,12 @@ function cargar() {
 let D = cargar();
 let ui = {tab: 'inicio', mes: mesDe(hoy()), mon: '', tipo: 'gasto', mesT: '', vistaT: 'tarjeta'};
 
-function guardar() {
+function guardar(sinAvisos) {
   if (soloMemoria) return;
   if (bloqueado) { aviso('No se pudo guardar en este navegador'); return; }
   try { localStorage.setItem(KEY, JSON.stringify(D)); }
   catch (e) { aviso('No se pudo guardar. Revisa el espacio del celular'); }
+  if (!sinAvisos) pedirSincro();
 }
 let tAviso;
 function aviso(t) { const a = $('#aviso'); a.textContent = t; a.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => a.hidden = true, 3200); }
@@ -245,6 +249,8 @@ const ICON = {
   subir: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
   etiqueta: '<path d="M3 12V4h8l9.5 9.5-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  luna: '<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>',
+  campana: '<path d="M6 16v-5a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/>',
   mascota: '<circle cx="12" cy="15.5" r="3.5"/><circle cx="6" cy="10" r="1.8"/><circle cx="18" cy="10" r="1.8"/><circle cx="9.3" cy="5.8" r="1.8"/><circle cx="14.7" cy="5.8" r="1.8"/>',
   musica: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
   juego: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9"/><circle cx="17.5" cy="13.5" r=".9"/>'
@@ -456,6 +462,7 @@ function vAjustes() {
   if (ui.sub === 'ingresos') return `${volver('Categorías de ingresos')}<div class="g caja col">${lista('ingreso')}</div><button class="g btn mini" data-a="nuevacat" data-v="ingreso">+ Crear categoría de ingreso</button>`;
   return `${titulo('Ajustes')}
   <button class="g caja perfil" data-a="nombre">${avatar(D.nombre)}<span class="txt"><b>${esc(D.nombre)}</b><span class="m">Tu nombre · tocar para cambiarlo</span></span>${flecha()}</button>
+  ${cajaAvisos()}
   <h2 class="grupo">Mi plata</h2><div class="g caja col">${fila('sub', 'monederos', 'cartera', 'Monederos', cuantos(D.monederos.length, 'monedero', 'monederos'), '#1f9d63')}${fila('sub', 'tarjetas', 'tarjeta', 'Tarjetas', cuantos(D.tarjetas.length, 'tarjeta', 'tarjetas'), '#2f8fc0')}${fila('sub', 'gastos', 'etiqueta', 'Categorías de gastos', cuantos(cats('gasto').length, 'categoría', 'categorías'), '#d81b72')}${fila('sub', 'ingresos', 'moneda', 'Categorías de ingresos', cuantos(cats('ingreso').length, 'categoría', 'categorías'), '#c08a14')}</div>
   <h2 class="grupo">Copia de seguridad</h2><div class="g caja col">${fila('exportar', '', 'descarga', 'Guardar una copia', D.respaldo ? 'Última copia: ' + fechaCorta(D.respaldo) : 'Todavía no hiciste ninguna')}${fila('importar', '', 'subir', 'Restaurar una copia', '')}</div>
   <div class="m nota">Tus datos viven solo en este celular. Guarda una copia cada tanto en Drive o envíatela.</div>
@@ -549,13 +556,16 @@ function vencDe(t, mes) {
 }
 const diasHasta = f => Math.round((new Date(f + 'T12:00') - new Date(hoy() + 'T12:00')) / 86400000);
 const cuando = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : n > 1 ? `en ${n} días` : n === -1 ? 'ayer' : `hace ${-n} días`;
-function porVencer() {
+// todo lo que te deben, con su fecha; los semanales hasta la fecha indicada
+function teDeben(hastaSem) {
   const deTarjeta = todasCuotas().filter(q => q.c.persona && !cobrada(q)).map(q => ({quien: q.c.persona, detalle: q.c.desc, monto: q.monto, usd: esUsdC(q.c), fecha: vencDe(tarjeta(q.c.tarjeta), q.mes), origen: tarjeta(q.c.tarjeta).nombre, accion: 'cobrarcuota', v: `${q.c.id}|${q.k}`}));
   const sueltas = D.deudas.filter(d => d.tipo === 'medeben' && d.monto > suma(d.pagos)).map(d => ({quien: d.nombre, detalle: 'Anotado en Me deben', monto: d.monto - suma(d.pagos), fecha: d.fecha, origen: 'Deuda', accion: 'saldar', v: d.id}));
-  const deSemana = D.semanales.filter(w => w.persona).flatMap(w => fechasSem(w, sumarDias(hoy(), DIAS_AVISO)).filter(f => !semCobrado(w, f)).map(f => ({quien: w.persona, detalle: 'Su parte', monto: w.parte, fecha: f, origen: w.nombre, accion: 'semcobrar', v: `${w.id}|${f}`})));
+  const deSemana = D.semanales.filter(w => w.persona).flatMap(w => fechasSem(w, hastaSem).filter(f => !semCobrado(w, f)).map(f => ({quien: w.persona, detalle: 'Su parte', monto: w.parte, fecha: f, origen: w.nombre, accion: 'semcobrar', v: `${w.id}|${f}`})));
   const deCredito = D.creditos.filter(c => cuotaActual(c)).flatMap(c => { const k = cuotaActual(c); return c.aportes.map((p, i) => ({quien: p.persona, detalle: `Cuota ${k} de ${c.total}`, monto: p.monto - recibido(c, k, p), fecha: vencCred(c, k), origen: c.nombre, accion: 'credaporte', v: `${c.id}|${i}`})).filter(x => x.monto > 0); });
-  return [...deTarjeta, ...sueltas, ...deSemana, ...deCredito].filter(x => x.fecha && diasHasta(x.fecha) <= DIAS_AVISO).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return [...deTarjeta, ...sueltas, ...deSemana, ...deCredito];
 }
+const porVencer = () => teDeben(sumarDias(hoy(), DIAS_AVISO)).filter(x => x.fecha && diasHasta(x.fecha) <= DIAS_AVISO).sort((a, b) => a.fecha.localeCompare(b.fecha));
+
 function burbuja() {
   const l = porVencer(), n = new Set(l.map(x => x.quien)).size;
   return l.length ? `<button class="burbuja" data-a="porvencer" aria-label="Te deben y está por vencer">${ico('reloj', 22)}<b>${n}</b></button>` : '';
@@ -1181,7 +1191,8 @@ function detalle(cid) {
 }
 
 async function exportar() {
-  const copia = JSON.stringify({...D, respaldo: hoy()});
+  const {dispositivo, push, sincro, ...resto} = D;
+  const copia = JSON.stringify({...resto, respaldo: hoy()});
   const nombre = `russ-wallet-copia-${hoy()}.json`;
   const archivo = new File([copia], nombre, {type: 'application/json'});
   try {
@@ -1197,7 +1208,7 @@ function importar() {
     try { n = JSON.parse(await i.files[0].text()); } catch (e) {}
     if (!valido(n)) return aviso('Ese archivo no es una copia de Russ Wallet');
     abrir('Restaurar copia', `<div class="g caja">La copia tiene ${n.movimientos.length} movimientos. Reemplaza todo lo que hay ahora en este celular.</div><button class="btn prin" data-a="si">Sí, restaurar</button>`,
-      {si: () => { D = completar(n); bloqueado = false; ui.mon = ''; listo('Copia restaurada'); }});
+      {si: () => { D = conCelular(completar(n)); bloqueado = false; ui.mon = ''; listo('Copia restaurada'); }});
   };
   i.click();
 }
@@ -1324,6 +1335,151 @@ function cobrarUsd(id) {
 }
 
 /* ---------- eventos ---------- */
+/* ---------- avisos al celular (mismo sistema de avisos que Russ Trainer) ---------- */
+const FN = 'https://yarqttoduryzhinnxgio.supabase.co/functions/v1/russ-wallet';
+const AV_TIPOS = [
+  ['tarjetas', 'tarjeta', 'Tarjetas por vencer', '3 días antes y el día que vence', '#d81b72'],
+  ['fijos', 'pin', 'Pagos fijos', 'El día que vencen', '#e02d3c'],
+  ['deben', 'persona', 'Te deben', 'El día antes de que venza', '#1f9d63'],
+  ['semanales', 'calendario', 'Pagos semanales', 'El día antes', '#c08a14'],
+  ['gastos', 'luna', 'Anotar los gastos del día', 'Todos los días a las 21:00', '#7a5bd6']
+];
+const esIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+const instalada = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+function pushEstado() {
+  if (PRUEBA) return 'prueba';
+  const hay = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (!hay) return esIphone() && !instalada() ? 'iphone' : 'sin-soporte';
+  if (Notification.permission === 'denied') return 'bloqueado';
+  return D.push && Notification.permission === 'granted' ? 'activo' : 'apagado';
+}
+// la copia restaurada o los datos de ejemplo conservan la conexión de avisos de este celular
+function conCelular(n) { n.dispositivo = D.dispositivo; n.push = D.push; n.sincro = null; return n; }
+const mayus = t => t[0].toUpperCase() + t.slice(1);
+// momento exacto (en la hora del celular) de un día y una hora "HH:MM"
+const alas = (f, hhmm) => { const [h, m] = String(hhmm || '10:00').split(':').map(Number); const d = new Date(f + 'T00:00'); d.setHours(h || 0, m || 0, 0, 0); return d.getTime(); };
+
+/* los avisos de los próximos 31 días, según lo anotado en este celular */
+function listaAvisos(ahora = Date.now()) {
+  const a = D.avisos, r = [], f0 = hoy(), fin = sumarDias(f0, 31), meses = [mesDe(f0), moverMes(mesDe(f0), 1)];
+  const poner = (id, f, hora, titulo, cuerpo) => { const c = alas(f, hora); if (f <= fin && c > ahora) r.push({id, cuando: new Date(c).toISOString(), titulo, cuerpo}); };
+  if (a.tarjetas) D.tarjetas.forEach(t => meses.forEach(m => {
+    const f = vencDe(t, m); if (!f || f < f0) return;
+    const debe = sumaPD(delResumen(m, pagada).filter(q => q.c.tarjeta === t.id && !pagada(q)));
+    if (!hayPD(debe)) return;
+    poner(`tarj|${t.id}|${m}|3`, sumarDias(f, -3), a.hora, `${t.nombre} vence en 3 días`, `${mayus(diaDe(f))} ${+f.slice(8)} · ${textoPD(debe)} por pagar`);
+    poner(`tarj|${t.id}|${m}|0`, f, a.hora, `Hoy vence ${t.nombre}`, `${textoPD(debe)} por pagar`);
+  }));
+  if (a.fijos) D.fijos.forEach(x => meses.forEach(m => {
+    if (pagoDe(x, m)) return;
+    poner(`fijo|${x.id}|${m}`, `${m}-${pad(Math.min(x.dia, +finDeMes(m).slice(8)))}`, a.hora, `Hoy vence ${x.nombre}`, `${plata(x.monto)} · toca para marcarlo pagado`);
+  }));
+  if (a.deben) {
+    const grupos = {};
+    teDeben(fin).filter(x => x.fecha && x.fecha > f0 && x.monto > 0).forEach(x => (grupos[x.quien + '|' + x.fecha] = grupos[x.quien + '|' + x.fecha] || []).push(x));
+    Object.entries(grupos).forEach(([k, l]) => {
+      const {quien, fecha, origen, detalle} = l[0];
+      const total = textoPD({p: suma(l.filter(x => !x.usd)), u: centavos(suma(l.filter(x => x.usd)))});
+      const cuerpo = l.length > 1 ? `${l.map(x => x.detalle).join(', ')} · vence mañana` : origen === 'Deuda' ? 'Lo anotaste en Me deben · vence mañana' : `${detalle} · ${origen} vence mañana`;
+      poner(`deben|${k}`, sumarDias(fecha, -1), a.hora, `${quien} te debe ${total}`, cuerpo);
+    });
+  }
+  if (a.semanales) D.semanales.forEach(w => fechasSem(w, fin).forEach(f => {
+    if (f <= f0 || semPagado(w, f)) return;
+    poner(`sem|${w.id}|${f}`, sumarDias(f, -1), a.hora, `Mañana: ${w.nombre}`, `${plata(w.monto)}${w.persona ? ` · ${w.persona} pone ${plata(w.parte)}` : ''}`);
+  }));
+  if (a.gastos) for (let i = 0; i <= 31; i++) { const f = sumarDias(f0, i); poner(`gasto|${f}`, f, '21:00', '¿Anotaste los gastos de hoy?', 'Toca para anotar'); }
+  return r.sort((x, y) => x.cuando.localeCompare(y.cuando)).slice(0, 300);
+}
+
+function cajaAvisos() {
+  const e = pushEstado(), a = D.avisos, error = e === 'activo' && D.sincro && D.sincro.error;
+  const estado = {activo: 'Activados en este celular', apagado: 'Apagados en este celular', iphone: 'En iPhone, primero agrega la app a la pantalla de inicio', bloqueado: 'Bloqueados en la configuración del celular', 'sin-soporte': 'Este navegador no permite avisos', prueba: 'En la copia de prueba no se activan'}[e];
+  const tog = on => `<span class="tog${on ? ' on' : ''}" role="switch" aria-checked="${on}"></span>`;
+  const fila = (accion, v, ic, color, t, s, der) => `<button class="fila" data-a="${accion}" data-v="${v}"><span class="emo" style="${tinte(color)}">${ico(ic, 19)}</span><span class="txt"><span>${t}</span>${s ? `<span class="m${accion === 'avisos' && e === 'activo' && !error ? ' verde' : error && accion === 'avisos' ? ' rojo' : ''}">${s}</span>` : ''}</span>${der}</button>`;
+  return `<h2 class="grupo">Avisos al celular <span class="nuevo">NUEVO</span></h2>
+  <div class="g caja col">${fila('avisos', '', 'campana', '#d81b72', 'Avisos al celular', error ? 'No se pudieron poner al día. Se vuelve a intentar cuando tengas internet.' : estado, tog(e === 'activo'))}${fila('avhora', '', 'reloj', '#7d7479', 'Hora de los avisos', '', `<b class="fuc">${esc(a.hora)}</b>${flecha()}`)}</div>
+  <div class="m etq">Qué te aviso</div>
+  <div class="g caja col">${AV_TIPOS.map(([k, ic, t, s, col]) => fila('avtipo', k, ic, col, t, s, tog(a[k]))).join('')}</div>
+  ${e === 'prueba' ? `<div class="g caja m">En la copia de prueba los avisos no llegan al celular. Cuando lo subamos a tu app, los activas aquí.</div><div class="g caja col">${fila('vistaavisos', '', 'lista', '#2f8fc0', 'Ver los avisos que te llegarían', 'Con los datos de ejemplo', flecha())}</div>`
+    : e !== 'activo' && esIphone() ? '<div class="g caja m">En iPhone, primero agrega Russ Wallet a la pantalla de inicio. Después tocas Activar.</div>' : ''}`;
+}
+function verAvisos() {
+  const l = listaAvisos().slice(0, 40), dias = [];
+  l.forEach(x => { const d = new Date(x.cuando), f = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; let g = dias.find(g => g.f === f); if (!g) dias.push(g = {f, l: []}); g.l.push({...x, h: `${pad(d.getHours())}:${pad(d.getMinutes())}`}); });
+  abrir('Avisos que te llegarían', (dias.length ? dias.map(g => `<div class="m etq">${diaTitulo(g.f)}</div><div class="g caja col">${g.l.map(x => `<div class="fila"><span class="txt"><span><b>${esc(x.titulo)}</b></span><span class="m">${esc(x.h)} · ${esc(x.cuerpo)}</span></span></div>`).join('')}</div>`).join('') : '<div class="g caja m">Con lo que hay anotado no te llegaría ningún aviso en los próximos días.</div>') + '<button class="btn prin" data-a="cerrar">Entendido</button>');
+}
+function editarHoraAvisos() {
+  formulario('Hora de los avisos', campo('Te aviso de tarjetas y pagos a las', 'hora', D.avisos.hora, 'type="time" required') + '<div class="m">El aviso de anotar los gastos sigue llegando a las 21:00</div>',
+    v => { if (!/^\d{2}:\d{2}$/.test(v.hora || '')) return aviso('Elige la hora'); D.avisos.hora = v.hora; listo('Hora guardada'); });
+}
+function avisoToque() {
+  const e = pushEstado();
+  if (e === 'activo') return desactivarAvisos();
+  if (e === 'apagado') return activarAvisos();
+  aviso({prueba: 'En la copia de prueba no se activan. Abajo ves cuáles te llegarían.', iphone: 'En iPhone, primero agrega Russ Wallet a la pantalla de inicio desde Compartir', bloqueado: 'Están bloqueados. Permítelos en la configuración del celular, en Notificaciones', 'sin-soporte': 'Este navegador no permite avisos'}[e]);
+}
+const b64aBytes = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...b].map(c => c.charCodeAt(0))); };
+async function llamar(cuerpo) {
+  const r = await fetch(FN, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(cuerpo)});
+  if (!r.ok) throw new Error('fn ' + r.status);
+  return r.json();
+}
+function idDispositivo() {
+  if (!/^[a-f0-9]{32}$/.test(D.dispositivo || '')) { const b = new Uint8Array(16); crypto.getRandomValues(b); D.dispositivo = [...b].map(x => x.toString(16).padStart(2, '0')).join(''); guardar(true); }
+  return D.dispositivo;
+}
+let activando = false;
+async function activarAvisos() {
+  if (activando) return; activando = true;
+  try {
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') { pintar(); return aviso(p === 'denied' ? 'Los avisos quedaron bloqueados en este celular' : 'No se activaron los avisos'); }
+    aviso('Activando avisos…');
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) { const {vapidPublic} = await llamar({modo: 'clave'}); sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64aBytes(vapidPublic)}); }
+    D.push = true; guardar(true);
+    await sincronizar(true, 'probar');
+    pintar(); aviso(D.sincro && !D.sincro.error ? 'Avisos activados. Te llegó uno de prueba.' : 'No se pudieron activar. Revisa tu conexión e intenta de nuevo.');
+  } catch (e) { pintar(); aviso('No se pudieron activar los avisos. Revisa tu conexión e intenta de nuevo.'); }
+  finally { activando = false; }
+}
+async function desactivarAvisos() {
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+  D.push = false; D.sincro = null; guardar(true); pintar(); aviso('Avisos apagados en este celular');
+  try { await llamar({modo: 'borrar', id: idDispositivo()}); } catch (e) {}
+}
+const huellaDe = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + t.length; };
+var tSincro = null;
+function pedirSincro() { clearTimeout(tSincro); tSincro = setTimeout(() => sincronizar(false), 700); }
+// manda la lista de avisos a la función solo si cambió (o cada 6 horas)
+async function sincronizar(forzar, modo) {
+  if (pushEstado() !== 'activo') return;
+  const repintar = () => { if (ui.tab === 'ajustes' && $('#hoja').hidden) pintar(); };
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (!sub) { D.push = false; guardar(true); repintar(); return; }
+    const avisos = listaAvisos(), huella = huellaDe(sub.endpoint + JSON.stringify(avisos));
+    const viejo = D.sincro && !D.sincro.error && D.sincro.huella === huella && Date.now() - D.sincro.t < 6 * 3600000;
+    if (viejo && !forzar) return;
+    await llamar({modo: modo || 'guardar', id: idDispositivo(), sub: sub.toJSON(), avisos});
+    const antes = D.sincro && D.sincro.error;
+    D.sincro = {huella, t: Date.now()}; guardar(true); if (antes) repintar();
+  } catch (e) {
+    const antes = D.sincro && D.sincro.error;
+    D.sincro = {error: true, t: Date.now()}; guardar(true); if (!antes) repintar();
+  }
+}
+// al tocar un aviso, la app se abre en la pantalla de ese pago
+function abrirDesdeAviso(ir, v) {
+  if (ir === 'tarjetas') { globales.tab('tarjetas'); if (/^\d{4}-\d{2}$/.test(v)) { ui.mesT = v; pintar(); } }
+  else if (ir === 'pagar') { globales.tab('pagos'); ui.mes = mesDe(hoy()); pintar(); const f = D.fijos.find(x => x.id === v); if (f && !pagoDe(f, ui.mes)) pagar(f.id); }
+  else if (ir === 'deben') { globales.tab('pagos'); if (porVencer().length) verPorVencer(); }
+  else if (ir === 'pagos') globales.tab('pagos');
+  else if (ir === 'gasto') anotar('gasto');
+}
+
 const globales = {
   tab: v => { ui.sub = ''; if (v === 'tarjetas') ui.mesT = delResumen(mesDe(hoy()), pagada).some(q => !pagada(q)) ? mesDe(hoy()) : moverMes(mesDe(hoy()), 1); ui.tab = v; cerrar(); pintar(); $('#vista').scrollTop = 0; },
   mes: v => { ui.mes = moverMes(ui.mes, +v); pintar(); },
@@ -1342,13 +1498,15 @@ const globales = {
   autootra: () => autoMov('entra', null, 'otra'),
   autoeditar: id => autoMov(D.auto.movs.find(x => x.id === id).tipo, id),
   porvencer: verPorVencer, vence: editarVence,
+  avisos: avisoToque, avhora: editarHoraAvisos, vistaavisos: verAvisos,
+  avtipo: v => { if (!(v in D.avisos)) return; D.avisos[v] = !D.avisos[v]; guardar(); pintar(); },
   semanal: editarSemanal, sempagar, semcobrar, credito: editarCredito, credaporte, credrecibo, credpagar,
   vercredito: () => { const c = creditoAuto(); ui.tab = 'tarjetas'; ui.vistaT = 'tarjeta'; ui.mesT = mesDe(vencCred(c, cuotaActual(c))); pintar(); $('#vista').scrollTop = 1e5; },
   mios: v => { ui.abiertaT = ui.abiertaT === v ? '' : v; pintar(); },
   pendientes: verPendientes,
   sub: v => { ui.sub = v; pintar(); $('#vista').scrollTop = 0; },
   ira: v => { const e = document.getElementById(v); if (e) e.scrollIntoView({behavior: 'smooth', block: 'start'}); },
-  demo: () => { D = completar(demo()); ui.mes = mesDe(hoy()); ui.mon = ''; guardar(); pintar(); aviso('Listo, volvieron los datos de ejemplo'); },
+  demo: () => { D = conCelular(completar(demo())); ui.mes = mesDe(hoy()); ui.mon = ''; guardar(); pintar(); aviso('Listo, volvieron los datos de ejemplo'); },
   verotros: () => { ui.tab = 'tarjetas'; ui.vistaT = 'persona'; ui.mesT = mesDe(hoy()); pintar(); },
   vertarjetas: v => { ui.tab = 'tarjetas'; ui.mesT = v; pintar(); },
   nombre: () => formulario('Tu nombre', campo('Nombre', 'nombre', D.nombre, 'required maxlength="20"'), v => { if (!v.nombre.trim()) return aviso('Escribe tu nombre'); D.nombre = v.nombre.trim(); listo('Guardado'); }),
@@ -1375,6 +1533,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   const m = mesDe(hoy()); if (m !== mesActual) { if (ui.mes === mesActual) ui.mes = m; mesActual = m; }
   if ($('#hoja').hidden) pintar();
+  sincronizar(false);
 });
 
 // pantalla fija: sin zoom con dos dedos
@@ -1383,6 +1542,10 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
 
 pintar();
 if (primeraVez) bienvenida();
+else {
+  const ir = /[?&]ir=([a-z]+)(?:&v=([^&#]*))?/.exec(location.search);
+  if (ir) { try { history.replaceState(null, '', location.pathname); } catch (e) {} try { abrirDesdeAviso(ir[1], decodeURIComponent(ir[2] || '')); } catch (e) {} }
+}
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 /* ---------- nuevas versiones ---------- */
 let swNuevo = null, acepto = false;
@@ -1399,4 +1562,5 @@ if (!PRUEBA && 'serviceWorker' in navigator && window.isSecureContext) {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { revisar(); buscar(); } });
   });
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (acepto) location.reload(); });
+  if (D.push) sincronizar(false);
 }
