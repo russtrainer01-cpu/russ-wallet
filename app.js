@@ -279,7 +279,7 @@ const tinte = col => `color:${col};background:${col}1a`;
 const avatar = n => `<span class="avatar">${esc((String(n || '?').trim()[0] || '?').toUpperCase())}</span>`;
 
 /* ---------- vistas ---------- */
-const IMAGENES = {corazon: 'corazon.png', mancuerna: 'mancuerna.png', cerdito: 'cerdito.png', billetera: 'icono-180.png'};
+const IMAGENES = {corazon: 'corazon.png', mancuerna: 'mancuerna.png', cerdito: 'cerdito.png', billetera: 'icono-180.png', cartera: 'cartera.png', maletin: 'maletin.png', moneda: 'moneda.png'};
 // color de cada monedero en el inicio: el primero fucsia, el segundo verde
 const COLMON = ['#d81b72', '#1f9d63', '#2f8fc0', '#c08a14'];
 const imagen = w => 'img/' + (IMAGENES[w.img] || 'corazon.png');
@@ -466,7 +466,7 @@ function vAjustes() {
   <h2 class="grupo">Mi plata</h2><div class="g caja col">${fila('sub', 'monederos', 'cartera', 'Monederos', cuantos(D.monederos.length, 'monedero', 'monederos'), '#1f9d63')}${fila('sub', 'tarjetas', 'tarjeta', 'Tarjetas', cuantos(D.tarjetas.length, 'tarjeta', 'tarjetas'), '#2f8fc0')}${fila('sub', 'gastos', 'etiqueta', 'Categorías de gastos', cuantos(cats('gasto').length, 'categoría', 'categorías'), '#d81b72')}${fila('sub', 'ingresos', 'moneda', 'Categorías de ingresos', cuantos(cats('ingreso').length, 'categoría', 'categorías'), '#c08a14')}</div>
   <h2 class="grupo">Copia de seguridad</h2><div class="g caja col">${fila('exportar', '', 'descarga', 'Guardar una copia', D.respaldo ? 'Última copia: ' + fechaCorta(D.respaldo) : 'Todavía no hiciste ninguna')}${fila('importar', '', 'subir', 'Restaurar una copia', '')}</div>
   <div class="m nota">Tus datos viven solo en este celular. Guarda una copia cada tanto en Drive o envíatela.</div>
-  ${PRUEBA ? `<h2 class="grupo">Copia de prueba</h2><div class="g caja col">${fila('demo', '', 'pasar', 'Volver a los datos de ejemplo', 'Borra lo que anotaste en esta prueba')}</div>` : ''}`;
+  ${PRUEBA ? `<h2 class="grupo">Copia de prueba</h2><div class="g caja col">${fila('verbien', '', 'casa', 'Ver la bienvenida nueva', 'Si la terminas, reemplaza los datos de ejemplo')}${fila('demo', '', 'pasar', 'Volver a los datos de ejemplo', 'Borra lo que anotaste en esta prueba')}</div>` : ''}`;
 }
 
 function pintar() {
@@ -946,28 +946,101 @@ function editarTarjeta(id) {
     id ? () => { if (D.compras.some(c => c.tarjeta === id)) return aviso('Tiene compras. Bórralas antes'); D.tarjetas = D.tarjetas.filter(x => x.id !== id); listo('Tarjeta borrada'); } : null);
 }
 
-/* ---------- primera vez ---------- */
-function bienvenida() {
-  const caja = n => `<label>Nombre del monedero ${n}<input name="mon${n}" maxlength="20" ${n === 1 ? 'value="Personal" required' : 'placeholder="Ej. Mi emprendimiento"'}></label>`;
-  let n = 1;
-  abrir('Te doy la bienvenida', `<form class="col">${campo('¿Cómo te llamas?', 'nombre', '', 'required maxlength="20"')}<div id="mons" class="col">${caja(1)}</div>
-    <button type="button" class="g btn mini" data-a="otro">+ Agregar monedero (si tienes un emprendimiento)</button>
-    ${campo('Tus tarjetas, separadas por coma (opcional)', 'tarjetas', '', 'maxlength="120" placeholder="Visa, Mastercard"')}
-    <button class="btn prin">Empezar</button><button type="button" class="g btn mini" data-a="restaurar">Ya tengo una copia de seguridad</button></form>`, {
-    otro: () => { if (n < 5) $('#mons').insertAdjacentHTML('beforeend', caja(++n)); },
+/* ---------- primera vez: 3 pasos ---------- */
+const TARJ_SUG = [['Naranja', '#ff8a3d'], ['Visa', '#4aa3ff'], ['Mastercard', '#f06a3c'], ['Ualá', '#b98cff'], ['Mercado Pago', '#3fa9f5'], ['Cencosud', '#6fe3c0'], ['Credicoop', '#4a90d9'], ['Santander', '#e8423f']];
+const COL_MON_INI = {cartera: '#1f9d63', maletin: '#2f8fc0', moneda: '#c08a14'};
+function bienvenida(previa) {
+  const st = {paso: 1, nombre: '', mons: [{nombre: 'Personal', sub: 'Tu plata', img: 'cartera', sel: true}, {nombre: 'Emprendimiento', sub: 'Si tienes uno', img: 'maletin', sel: false}], editando: -1,
+    tarj: TARJ_SUG.map(([nombre, color]) => ({nombre, color, sel: false})), otraT: false};
+  // guarda lo escrito antes de volver a dibujar
+  const leer = () => {
+    const n = $('#hoja [name=nombre]'); if (n) st.nombre = n.value;
+    const e = $('#hoja [name=monnom]'); if (e && st.mons[st.editando]) st.mons[st.editando].nombre = e.value.slice(0, 20);
+  };
+  const pasos = p => `<div class="bpasos"><div class="bbarra">${[1, 2, 3].map(i => `<i class="${i <= p ? 'on' : ''}"></i>`).join('')}</div><span class="m">Paso ${p} de 3</span></div><button type="button" class="bvolver" data-a="bvolver" aria-label="Volver">${ico('izq', 22)}</button>`;
+  const flot = (n, col, cl) => `<span class="bflot ${cl}" style="color:${col}">${ico(n, 26)}</span>`;
+  const p1 = () => `<div class="bien b1">
+    <div class="bhero"><span class="bcirc"></span><span class="bcen">${ico('cartera', 54)}</span>${flot('tarjeta', '#2f8fc0', 'f1')}${flot('moneda', '#c08a14', 'f2')}${flot('calendario', '#7a5bd6', 'f3')}${flot('campana', '#f0479a', 'f4')}</div>
+    <h1>Hola, soy Russ Wallet</h1><p class="bsub">Tus gastos, tus tarjetas y lo que te deben, en un solo lugar.</p>
+    <div class="bpuntos">${[['mas', '#f0479a', 'Anotas un gasto en 2 toques'], ['tarjeta', '#2f8fc0', 'Tarjetas en pesos y en dólares'], ['campana', '#1f9d63', 'Te aviso antes de que venza']].map(([i, c, t]) => `<div><span style="${tinte(c)}">${ico(i, 17)}</span>${t}</div>`).join('')}</div>
+    <div class="bpie"><button type="button" class="btn prin" data-a="bsig">Empezar</button><button type="button" class="benlace" data-a="restaurar">Ya tengo una copia de seguridad</button></div></div>`;
+  const tile = (w, i) => {
+    const col = COL_MON_INI[w.img] || '#c08a14';
+    const nom = st.editando === i ? `<input name="monnom" class="bnomin" maxlength="20" value="${esc(w.nombre)}" placeholder="Nombre">` : `<b data-a="bnom" data-i="${i}">${esc(w.nombre) || 'Sin nombre'}</b>`;
+    return `<div class="btile${w.sel ? ' sel' : ''}" data-a="bmon" data-i="${i}" role="button">${w.sel ? `<span class="bok">${ico('check', 13)}</span>` : ''}<span class="bic" style="${tinte(col)}">${ico(w.img, 28)}</span>${nom}<span class="m">${esc(w.sub)}</span></div>`;
+  };
+  const p2 = () => `<div class="bien">${pasos(2)}
+    <h1>¿Cómo te llamas?</h1><input name="nombre" class="bin" maxlength="20" autocomplete="given-name" value="${esc(st.nombre)}" placeholder="Tu nombre">
+    <h2 class="bh2">¿Dónde tienes tu plata?</h2><p class="m">Cada monedero lleva su propio saldo.</p>
+    <div class="btiles">${st.mons.map(tile).join('')}</div>
+    ${st.mons.length < 5 ? `<button type="button" class="botro" data-a="bmasmon">${ico('mas', 18)}Otro monedero</button>` : ''}
+    <p class="m">Toca un nombre para cambiarlo.</p>
+    <div class="bpie"><button type="button" class="btn prin" data-a="bsig">Siguiente</button></div></div>`;
+  const elegidas = () => st.tarj.filter(t => t.sel);
+  const p3 = () => { const e = elegidas(); return `<div class="bien">${pasos(3)}
+    <h1>¿Qué tarjetas usas?</h1><p class="m bsub2">Toca las tuyas. Las cuotas y los vencimientos se anotan en la pestaña Tarjetas.</p>
+    <div class="bchips">${st.tarj.map((t, i) => `<button type="button" class="bchip${t.sel ? ' sel' : ''}" style="--c:${t.color}" data-a="btar" data-i="${i}"><i></i>${esc(t.nombre)}</button>`).join('')}${st.otraT ? `<span class="bchip botra"><input name="otratar" maxlength="20" placeholder="Nombre"><button type="button" data-a="botraok" aria-label="Agregar">${ico('check', 16)}</button></span>` : `<button type="button" class="bchip bmas" data-a="botrat">${ico('mas', 15)}Otra</button>`}</div>
+    ${e.length ? `<div class="belegi"><b>Elegiste ${e.length} ${e.length === 1 ? 'tarjeta' : 'tarjetas'}</b><span>${esc(e.map(t => t.nombre).join(', ').replace(/, ([^,]*)$/, ' y $1'))}. Las puedes cambiar después en Ajustes.</span></div>` : ''}
+    <div class="bpie"><button type="button" class="btn prin" data-a="bfin">Listo, empezar</button><button type="button" class="benlace gris" data-a="bsaltar">Saltar este paso</button></div></div>`; };
+  const dibujar = () => {
+    $('#hoja .r').style.display = 'none';
+    $('#hoja .bcuerpo').innerHTML = (previa ? '<button type="button" class="bprevia" data-a="bsalir">Vista previa de la bienvenida · Salir</button>' : '') + (st.paso === 1 ? p1() : st.paso === 2 ? p2() : p3());
+    $('#hoja').scrollTop = 0;
+    const ed = $('#hoja [name=monnom]'); if (ed) { ed.focus(); ed.select(); }
+    const ot = $('#hoja [name=otratar]'); if (ot) ot.focus();
+  };
+  const sumarOtra = () => {
+    const i = $('#hoja [name=otratar]'); const n = i ? i.value.trim().slice(0, 20) : '';
+    st.otraT = false;
+    if (n && !st.tarj.some(t => t.nombre.toLowerCase() === n.toLowerCase())) st.tarj.push({nombre: n, color: COLORES_T[st.tarj.length % COLORES_T.length], sel: true});
+    else if (n) st.tarj.find(t => t.nombre.toLowerCase() === n.toLowerCase()).sel = true;
+  };
+  const terminar = conTarjetas => {
+    if (st.otraT) sumarOtra();
+    D.nombre = st.nombre.trim().slice(0, 20);
+    const mons = st.mons.filter(w => w.sel && w.nombre.trim());
+    D.monederos = (mons.length ? mons : [st.mons[0]]).map((w, i) => ({id: i ? uid() : 'personal', nombre: w.nombre.trim() || 'Personal', img: w.img, inicial: 0}));
+    D.tarjetas = conTarjetas ? elegidas().map(t => ({id: uid(), nombre: t.nombre, color: t.color})) : [];
+    listo('¡Listo!');
+  };
+  abrir('Te doy la bienvenida', '<div class="bcuerpo"></div>', {
+    bsig: () => {
+      if (st.paso === 2) {
+        leer(); st.editando = -1;
+        if (!st.nombre.trim()) { aviso('Escribe tu nombre'); const n = $('#hoja [name=nombre]'); if (n) n.focus(); return; }
+        if (!st.mons.some(w => w.sel && w.nombre.trim())) return aviso('Elige al menos un monedero');
+      }
+      st.paso++; dibujar();
+    },
+    bvolver: () => { leer(); st.editando = -1; st.otraT = false; st.paso--; dibujar(); },
+    bmon: b => {
+      if (b.closest('input')) return;
+      leer(); const i = +b.dataset.i;
+      if (st.editando === i) return;
+      st.editando = -1; st.mons[i].sel = !st.mons[i].sel; dibujar();
+    },
+    bnom: b => { leer(); const i = +b.dataset.i; st.editando = i; st.mons[i].sel = true; dibujar(); },
+    bmasmon: () => { leer(); if (st.mons.length >= 5) return; st.mons.push({nombre: '', sub: 'Otro monedero', img: 'moneda', sel: true}); st.editando = st.mons.length - 1; dibujar(); },
+    btar: b => { const t = st.tarj[+b.dataset.i]; t.sel = !t.sel; if (st.otraT) sumarOtra(); dibujar(); },
+    botrat: () => { st.otraT = true; dibujar(); },
+    botraok: () => { sumarOtra(); dibujar(); },
+    bfin: () => terminar(true),
+    bsaltar: () => terminar(false),
     restaurar: () => importar(),
+    bsalir: () => { cerrar(); pintar(); },
     cerrar: () => {},
-    enviar: f => {
-      const v = Object.fromEntries(new FormData(f));
-      if (!v.nombre.trim()) return aviso('Escribe tu nombre');
-      D.nombre = v.nombre.trim();
-      D.monederos = [1, 2, 3, 4, 5].map(i => (v['mon' + i] || '').trim()).filter(Boolean).map((nombre, i) => ({id: i ? uid() : 'personal', nombre, img: i ? 'cerdito' : 'corazon', inicial: 0}));
-      if (!D.monederos.length) D.monederos = [{id: 'personal', nombre: 'Personal', img: 'corazon', inicial: 0}];
-      D.tarjetas = v.tarjetas.split(',').map(s => s.trim().slice(0, 20)).filter(Boolean).map((nombre, i) => ({id: uid(), nombre, color: COLORES_T[i % COLORES_T.length]}));
-      listo('¡Listo!');
-    }
+    // Enter en un campo: pasa al siguiente o confirma el nombre
+    enviar: () => {}
   });
-  $('#hoja .x').hidden = true;
+  $('#hoja').classList.add('bienv');
+  $('#hoja .bcuerpo').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (e.target.name === 'otratar') { sumarOtra(); dibujar(); }
+    else if (e.target.name === 'monnom') { leer(); st.editando = -1; dibujar(); }
+    else if (e.target.name === 'nombre') hoja.bsig();
+  });
+  dibujar();
 }
 
 /* ---------- hojas ---------- */
@@ -975,7 +1048,7 @@ let hoja = {};
 function abrir(titulo, html, acciones = {}) {
   hoja = acciones;
   $('#hoja').innerHTML = `<div><div class="r"><h1>${titulo}</h1><button class="x" data-a="cerrar" aria-label="Cerrar">${ico('x', 20)}</button></div>${html}</div>`;
-  $('#hoja').classList.remove('anotar');
+  $('#hoja').classList.remove('anotar', 'bienv');
   $('#hoja').hidden = false; $('#hoja').scrollTop = 0;
 }
 function cerrar() { $('#hoja').hidden = true; $('#hoja').innerHTML = ''; hoja = {}; }
@@ -1166,12 +1239,12 @@ function saldar(id) {
 }
 
 function editarMonedero(id) {
-  const w = D.monederos.find(w => w.id === id) || {nombre: '', img: 'cerdito', inicial: 0};
+  const w = D.monederos.find(w => w.id === id) || {nombre: '', img: 'moneda', inicial: 0};
   const enUso = id && (D.movimientos.some(x => x.mon === id || x.destino === id) || D.metas.some(g => g.aportes.some(a => a.mon === id)) || D.fijos.some(f => f.mon === id));
   // las tarjetas y los pagos necesitan al menos un monedero en pesos
   const unicoPesos = id && w.moneda !== 'USD' && enPesos().length === 1;
   formulario(id ? 'Editar monedero' : 'Nuevo monedero', campo('Nombre', 'nombre', w.nombre, 'required maxlength="20"') + `<label>Moneda<select name="moneda">${opciones([{id: 'ARS', nombre: 'Pesos'}, {id: 'USD', nombre: 'Dólares'}], w.moneda || 'ARS')}</select></label>` + campoDec('Saldo inicial (lo que tenías al empezar)', 'inicial', w.inicial) +
-    `<label>Icono<select name="img">${opciones([['corazon','Corazón'],['mancuerna','Mancuerna'],['cerdito','Cerdito'],['billetera','Billetera']].map(([id, nombre]) => ({id, nombre})), w.img)}</select></label>`,
+    `<label>Icono<select name="img">${opciones([['cartera','Billetera'],['maletin','Maletín'],['moneda','Moneda'],['corazon','Corazón'],['mancuerna','Mancuerna'],['cerdito','Cerdito'],['billetera','Ícono de la app']].map(([id, nombre]) => ({id, nombre})), w.img)}</select></label>`,
     v => { if (!v.nombre.trim()) return aviso('Escribe un nombre'); const usd = v.moneda === 'USD';
       if (id && usd !== (w.moneda === 'USD')) {
         if (enUso) return aviso('Ya tiene registros. Crea un monedero nuevo en esa moneda');
@@ -1506,6 +1579,7 @@ const globales = {
   pendientes: verPendientes,
   sub: v => { ui.sub = v; pintar(); $('#vista').scrollTop = 0; },
   ira: v => { const e = document.getElementById(v); if (e) e.scrollIntoView({behavior: 'smooth', block: 'start'}); },
+  verbien: () => bienvenida(true),
   demo: () => { D = conCelular(completar(demo())); ui.mes = mesDe(hoy()); ui.mon = ''; guardar(); pintar(); aviso('Listo, volvieron los datos de ejemplo'); },
   verotros: () => { ui.tab = 'tarjetas'; ui.vistaT = 'persona'; ui.mesT = mesDe(hoy()); pintar(); },
   vertarjetas: v => { ui.tab = 'tarjetas'; ui.mesT = v; pintar(); },

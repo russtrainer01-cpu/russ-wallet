@@ -275,3 +275,53 @@ label.sw input:checked{background:var(--fuc)}label.sw input:checked::after{left:
 .tog.on{background:var(--fuc)}.tog.on::after{left:23px}
 .nuevo{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.05em;color:var(--mag);background:#fde4ef;border-radius:8px;padding:2px 7px;margin-left:6px;vertical-align:2px}
 .etq{margin:6px 4px -4px}
+
+/* bienvenida en 3 pasos */
+#hoja.bienv>div{padding-top:calc(env(safe-area-inset-top) + 12px)}
+.bcuerpo{flex:1;display:flex;flex-direction:column}
+.bien{flex:1;display:flex;flex-direction:column;gap:12px}
+.bien h1{font-size:26px}
+.bien .btn.prin{background:var(--fuc);border-radius:16px}
+.bpie{margin-top:auto;padding-top:18px;display:flex;flex-direction:column;gap:6px}
+.benlace{display:block;width:100%;text-align:center;padding:10px;font-size:14.5px;font-weight:600;color:var(--mag)}
+.benlace.gris{color:var(--mu);font-weight:500}
+.b1{text-align:center;align-items:center}
+.b1 .bpuntos,.b1 .bpie{align-self:stretch}
+.bhero{position:relative;width:260px;height:230px;margin:18px auto 6px}
+.bcirc{position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:50%;background:radial-gradient(circle,#dff0e7 0 55%,#eef6f2 56%)}
+.bcen{position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:28px;background:var(--ve);color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px rgba(31,157,99,.25)}
+.bflot{position:absolute;width:50px;height:50px;border-radius:15px;background:#fff;border:1px solid var(--li);display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.05)}
+.bflot.f1{left:6px;top:14px}.bflot.f2{right:6px;top:10px}.bflot.f3{left:12px;bottom:12px}.bflot.f4{right:10px;bottom:16px}
+.bsub{color:#6e666b;font-size:15px;max-width:300px}
+.bpuntos{display:flex;flex-direction:column;gap:12px;margin-top:10px;text-align:left}
+.bpuntos div{display:flex;align-items:center;gap:12px;font-size:15px}
+.bpuntos span{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none}
+.bpasos{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.bbarra{display:flex;gap:6px;width:100%}
+.bbarra i{flex:1;height:4px;border-radius:4px;background:var(--li)}
+.bbarra i.on{background:var(--fuc)}
+.bvolver{align-self:flex-start;width:36px;height:36px;display:grid;place-items:center;margin-left:-8px;color:var(--tx)}
+.bin{font-size:17px;padding:14px;border:1.5px solid var(--fuc);background:#fdf6f9}
+.bh2{font-size:18px;margin-top:14px}
+.bien .m{margin-top:-6px}
+.btiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btile{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px 14px;border:1.5px solid var(--li);border-radius:18px;background:#fff;text-align:center;cursor:pointer}
+.btile.sel{border-color:var(--fuc);background:#fdf6f9}
+.btile b{font-size:15px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btile .m{margin:0}
+.bic{width:54px;height:54px;border-radius:17px;display:grid;place-items:center}
+.bok{position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;background:var(--fuc);color:#fff;display:grid;place-items:center}
+.bnomin{padding:6px 8px;font-size:15px;text-align:center;border-radius:10px}
+.botro{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border:1.5px dashed #ddd2d8;border-radius:16px;color:#4a4347;font-weight:500}
+.bsub2{margin-top:-4px!important}
+.bchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.bchip{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border:1.5px solid var(--li);border-radius:999px;background:#fff;font-size:14.5px}
+.bchip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.bchip.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,#fff);font-weight:600}
+.bchip.bmas{border-style:dashed;color:#6e666b}
+.bchip.botra{padding:4px 4px 4px 10px;border-color:var(--fuc)}
+.bchip.botra input{border:0;background:none;padding:4px;width:120px;font-size:14.5px}
+.bchip.botra button{width:30px;height:30px;border-radius:50%;background:var(--fuc);color:#fff;display:grid;place-items:center}
+.belegi{display:flex;flex-direction:column;gap:3px;background:#eaf6ef;border-radius:16px;padding:14px 16px;font-size:14px;color:#4a4347}
+.belegi b{color:var(--ve);font-size:15px}
+.bprevia{align-self:center;font-size:12px;font-weight:600;color:var(--mag);background:#fdeef5;border-radius:20px;padding:6px 12px;margin-bottom:8px}
