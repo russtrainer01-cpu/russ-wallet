@@ -47,7 +47,7 @@ const LUGAR = {mano: 'En efectivo', cuenta: 'En la cuenta'};
 
 /* ---------- datos ---------- */
 function inicial() {
-  return {v: 3, nombre: '', listo: false, apps: {uber: {on: true, dia: null}, didi: {on: true, dia: null}, cabify: {on: false, dia: null}}, movs: [], agenda: [], auto: autoInicial(), meta: metaInicial(), deudas: [], tareas: [], jornadas: [], clientes: [], letra: 'normal', dispositivo: '', push: false, sincro: null, respaldo: ''};
+  return {v: 3, nombre: '', listo: false, apps: {uber: {on: true, dia: null}, didi: {on: true, dia: null}, cabify: {on: false, dia: null}}, movs: [], agenda: [], auto: autoInicial(), meta: metaInicial(), deudas: [], tareas: [], jornadas: [], clientes: [], tarifa: {base: 0, km: 0, min: 0}, nube: null, letra: 'normal', dispositivo: '', push: false, sincro: null, respaldo: ''};
 }
 let bloqueado = false;
 function cargar() {
@@ -108,7 +108,40 @@ let borrado = null;      // para deshacer
 /* ---------- piezas ---------- */
 const ic = (l, c, t, ch) => `<span class="ic${ch ? ' ch' : ''}" style="background:${c};color:${t || '#fff'}">${esc(l)}</span>`;
 const icApp = (a, ch) => ic(APPS[a].l, APPS[a].c, APPS[a].t, ch);
-const icCat = c => ic(CATS[c].l, CATS[c].c, '#fff');
+const SVG = {
+  auto: '<path d="M5 17h14M5 17v2M19 17v2M4 13l2-6h12l2 6v4H4z"/><circle cx="7.5" cy="14.5" r=".8"/><circle cx="16.5" cy="14.5" r=".8"/>',
+  deuda: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  nafta: '<path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M7 7h5v4H7zM15 9l3 2v7a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
+  gnc: '<rect x="7" y="7" width="10" height="14" rx="5"/><path d="M12 7V3M9 3h6"/>',
+  lavado: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  taller: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>',
+  comida: '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-2 1-3 3-3 6s1 4 3 4"/>',
+  peaje: '<path d="M4 21V9M4 11h16M8 11v3M12 11v3M16 11v3M2 21h6"/>',
+  seguro: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  otro: '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
+  ruta: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  tel: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',
+  campana: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  efectivo: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  banco: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+  nube: '<path d="M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5z"/>',
+  letra: '<path d="M3 18l5-12 5 12M5 14h6M15 18v-5a2.5 2.5 0 0 1 5 0v5M15 15.5h5"/>',
+  persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  km: '<path d="M4 17a8 8 0 1 1 16 0M12 13l4-4"/>',
+  nav: '<path d="M3 11l18-8-8 18-2-8z"/>',
+  reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  mas: '<path d="M12 5v14M5 12h14"/>',
+  menos: '<path d="M5 12h14"/>',
+  chat: '<path d="M4 20l1.4-4.2A8 8 0 1 1 8.6 19z"/>',
+  tarifa: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.4"/>',
+  copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'
+};
+SVG.fijo = SVG.auto;
+const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k] || SVG.otro}</svg>`;
+const tile = (k, c, cl) => `<span class="tile${cl ? ' ' + cl : ''}" style="--c:${c}">${svg(k)}</span>`;
+const icCat = c => { const k = CATS[c] ? c : 'otro'; return tile(k, CATS[k].c); };
 const ICONOS = {
   inicio: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -157,21 +190,37 @@ function filaMov(m) {
 
 /* ---------- pantallas ---------- */
 function vInicio() {
-  const s = saldos(), deb = appsOn().reduce((t, a) => t + s.debe[a], 0);
+  const s = saldos(), deb = appsOn().reduce((t, a) => t + s.debe[a], 0), d = aFecha(hoy()), pronto = proximosAvisos(1).length;
   return `
-    <div class="r"><span class="m">${D.nombre ? 'Hola, ' + esc(D.nombre) : 'Hola'}</span><span class="m">${cap(DIAS[aFecha(hoy()).getDay()])} ${aFecha(hoy()).getDate()}</span></div>
+    <div class="saludo"><span class="avatar">${esc((D.nombre || 'U').charAt(0).toUpperCase())}</span><span class="txt"><b>${D.nombre ? 'Hola, ' + esc(D.nombre) : 'Hola'}</b><span class="m">${cap(DIAS[d.getDay()])} ${d.getDate()} de ${MESES[d.getMonth()]}</span></span><button class="campana" data-a="campana" aria-label="Próximos avisos">${svg('campana')}${pronto ? '<i></i>' : ''}</button></div>
     ${pushEstado() === 'activo' ? '' : cajaAvisos()}
     ${tarjetaMeta()}
     ${panelHoy()}
-    <div class="tit"><h3>TU DINERO</h3><button class="link" data-a="tab" data-v="historial">Movimientos ›</button></div>
-    <div class="dos">
-      <button class="caja plata mano" data-a="pase" data-v="mano"><span class="m">En efectivo</span><b class="${s.mano < 0 ? 'rojo' : ''}">${plata(s.mano)}</b></button>
-      <button class="caja plata" data-a="pase" data-v="cuenta"><span class="m">En la cuenta</span><b class="${s.cuenta < 0 ? 'rojo' : ''}">${plata(s.cuenta)}</b></button>
+    <div class="tit"><h2 class="sec">Tu dinero</h2><button class="link" data-a="tab" data-v="historial">Movimientos ›</button></div>
+    <div class="caja dinero">
+      <div class="dos">
+        <button class="plata mano" data-a="pase" data-v="mano">${tile('efectivo', '#50c878')}<span class="pt"><span class="m">En efectivo</span><b class="${s.mano < 0 ? 'rojo' : ''}">${plata(s.mano)}</b></span></button>
+        <button class="plata" data-a="pase" data-v="cuenta">${tile('banco', '#4682c8')}<span class="pt"><span class="m">En la cuenta</span><b class="${s.cuenta < 0 ? 'rojo' : ''}">${plata(s.cuenta)}</b></span></button>
+      </div>
+      ${appsOn().length ? `<button class="deben-f" data-a="deben"><span class="m">${deb < 0 ? 'Le debes a las apps' : 'Te deben las apps'}</span><b class="${deb < 0 ? 'rojo' : 'amb'}">${plata(Math.abs(deb))}</b><span class="gris">›</span></button>` : ''}
     </div>
-    ${appsOn().length ? `<button class="caja deben-f" data-a="deben"><span class="m">${deb < 0 ? 'Le debes a las apps' : 'Te deben las apps'}</span><b class="${deb < 0 ? 'rojo' : ''}">${plata(Math.abs(deb))}</b><span class="gris">›</span></button>` : ''}
     ${D.movs.length < 3 ? '<p class="m nota">Toca <b class="amb">Viaje</b> cuando termines uno, o <b class="rojo">Gasto</b> cuando pagues algo.</p>' : ''}`;
 }
-
+/* la campanita: los avisos que vienen */
+function proximosAvisos(dias) {
+  const t = Date.now(), hasta = t + dias * 86400000;
+  try { return listaAvisos(t).filter(a => new Date(a.cuando).getTime() <= hasta); } catch (e) { return []; }
+}
+function hProximos() {
+  const l = proximosAvisos(7).slice(0, 40), grupos = {};
+  l.forEach(a => { const c = new Date(a.cuando), f = aTexto(c); (grupos[f] = grupos[f] || []).push({a, h: `${pad(c.getHours())}:${pad(c.getMinutes())}`}); });
+  const bloques = Object.keys(grupos).map(f => `<div class="dia">${etiquetaDia(f)}</div><div class="caja lista">${grupos[f].map(({a, h}) => `<div class="fila"><span class="hora-c">${h}</span><span class="txt"><span><b>${esc(a.titulo)}</b></span>${a.cuerpo ? `<span class="m">${esc(a.cuerpo)}</span>` : ''}</span></div>`).join('')}</div>`).join('');
+  const e = pushEstado();
+  return `${cab('Próximos avisos')}
+    <span class="m" style="margin-top:-8px">Lo que te recuerdo en los próximos 7 días.</span>
+    ${bloques || '<div class="caja vacio">No hay avisos para los próximos 7 días.</div>'}
+    ${e === 'activo' ? '<p class="m">Te llegan al celular aunque la app esté cerrada.</p>' : e === 'apagado' ? '<p class="m">Todavía no te llegan al celular.</p><button class="btn" data-a="activar">Activar avisos</button>' : '<p class="m">Todavía no te llegan al celular. Puedes activarlos desde Ajustes.</p>'}`;
+}
 function vHistorial() {
   const [a, m] = ui.mes.split('-').map(Number), esteMes = ui.mes === hoy().slice(0, 7);
   const filtros = {todo: 'Todo', viaje: 'Viajes', gasto: 'Gastos', cobro: 'Cobros'};
@@ -185,39 +234,50 @@ function vHistorial() {
     <button class="link volver" data-a="tab" data-v="inicio">‹ Inicio</button>
     <h1>Movimientos</h1>
     <div class="semnav"><button data-a="mes" data-v="-1" aria-label="Mes anterior">‹</button><h2>${cap(MESES[m - 1])} ${a}</h2><button data-a="mes" data-v="1" aria-label="Mes siguiente" ${esteMes ? 'disabled' : ''}>›</button></div>
-    <div class="dos"><div class="caja"><span class="m">Ganaste</span><b class="amb" style="display:block;font-size:19px">${plata(gan)}</b></div><div class="caja"><span class="m">Gastaste</span><b class="rojo" style="display:block;font-size:19px">${plata(gas)}</b></div></div>
-    <div class="chips">${Object.keys(filtros).map(k => `<button class="chip ${ui.filtro === k ? 'sel' : ''}" data-a="filtro" data-v="${k}">${filtros[k]}</button>`).join('')}</div>
+    <div class="caja alta mes-c"><span class="m">Te quedó limpio</span><b class="mes-n ${gan - gas < 0 ? 'rojo' : ''}">${plata(gan - gas)}</b>
+      <div class="proporcion"><i style="width:${gan + gas ? Math.round(gan / (gan + gas) * 100) : 50}%"></i></div>
+      <div class="r leyenda"><span><i class="pa"></i>Ganaste <b class="amb">${plata(gan)}</b></span><span><i class="pr"></i>Gastaste <b class="rojo">${plata(gas)}</b></span></div></div>
+    <a class="btn sec whats-s" href="${esc(linkWhats(textoWhats(`Mi semana, del ${rango(lunesDe(hoy()))}`, datosSemana(lunesDe(hoy())))))}" target="_blank" rel="noopener">${svg('chat')}Mandar el resumen de esta semana</a>
+    <div class="segn" style="--n:4">${Object.keys(filtros).map(k => `<button class="${ui.filtro === k ? 'sel' : ''}" data-a="filtro" data-v="${k}">${filtros[k]}</button>`).join('')}</div>
     ${bloques || '<div class="caja vacio">No hay nada anotado aquí.</div>'}`;
 }
 
 function vAjustes() {
-  const apps = PAGAN.map(a => `<div class="opc">${icApp(a, 1)}<span class="txt"><span>${APPS[a].n}</span>${D.apps[a].on ? `<span class="m">Te paga los <select data-c="dia" data-v="${a}" aria-label="Día que te paga ${APPS[a].n}"><option value="" ${D.apps[a].dia == null ? 'selected' : ''}>sin elegir</option>${DIAS.map((d, i) => `<option value="${i}" ${D.apps[a].dia === i ? 'selected' : ''}>${d}</option>`).join('')}</select></span>` : '<span class="m">No la usas</span>'}</span><button class="tog ${D.apps[a].on ? 'on' : ''}" data-a="app" data-v="${a}" role="switch" aria-checked="${D.apps[a].on}" aria-label="Uso ${APPS[a].n}"></button></div>`).join('');
+  const apps = PAGAN.map(a => `<div class="opc">${icApp(a, 1)}<span class="txt"><span><b>${APPS[a].n}</b></span>${D.apps[a].on ? `<span class="m">Te paga los <select data-c="dia" data-v="${a}" aria-label="Día que te paga ${APPS[a].n}"><option value="" ${D.apps[a].dia == null ? 'selected' : ''}>sin elegir</option>${DIAS.map((d, i) => `<option value="${i}" ${D.apps[a].dia === i ? 'selected' : ''}>${d}</option>`).join('')}</select></span>` : '<span class="m">No la usas</span>'}</span><button class="tog ${D.apps[a].on ? 'on' : ''}" data-a="app" data-v="${a}" role="switch" aria-checked="${D.apps[a].on}" aria-label="Uso ${APPS[a].n}"></button></div>`).join('');
+  const t = D.tarifa, n = D.nube;
+  const fila = (k, c, a, tit, sub, der) => `<button class="opc" data-a="${a}">${tile(k, c)}<span class="txt"><span><b>${tit}</b></span>${sub ? `<span class="m">${sub}</span>` : ''}</span>${der || '<span class="gris">›</span>'}</button>`;
+  const ultNube = !n ? '' : n.error ? '<span class="rojo">No se pudo guardar. Se vuelve a intentar cuando tengas internet.</span>' : n.ult ? 'Última copia: ' + cuandoFue(n.ult) : 'Todavía no se guardó ninguna';
   return `
     <h1>Ajustes</h1>
-    <h3>TU NOMBRE</h3>
-    <div class="campo"><input data-c="nombre" value="${esc(D.nombre)}" maxlength="20" placeholder="Tu nombre" aria-label="Tu nombre"></div>
-    <h3>APPS QUE USÁS</h3>
+    <div class="caja perfil"><span class="avatar">${esc((D.nombre || 'U').charAt(0).toUpperCase())}</span><span class="txt"><label class="m" for="nom">Tu nombre</label><input id="nom" data-c="nombre" value="${esc(D.nombre)}" maxlength="20" placeholder="Tu nombre"></span></div>
+    <h2 class="sec">Apps que usas</h2>
     <div class="caja lista">${apps}</div>
-    <h3>TU DINERO</h3>
+    <h2 class="sec">Tu dinero</h2>
     <div class="caja lista">
-      <button class="opc" data-a="corregir"><span class="txt"><span>Corregir saldos</span><span class="m">Si lo que tienes en efectivo, en la cuenta o lo que te debe una app no coincide</span></span><span class="gris">›</span></button>
+      ${fila('efectivo', '#50c878', 'corregir', 'Corregir saldos', 'Si lo que tienes en efectivo, en la cuenta o lo que te debe una app no coincide')}
+      ${fila('tarifa', '#ffb020', 'tarifa', 'Tu tarifa para viajes particulares', tieneTarifa() ? `${plata(t.base || 0)} de base + ${plata(t.km || 0)} por km${t.min ? ' · mínimo ' + plata(t.min) : ''}` : 'Ponla y te sugiero el precio al agendar')}
     </div>
-    <h3>PANTALLA</h3>
-    <div class="caja lista"><button class="opc" data-a="letra"><span class="txt"><span>Letra grande</span><span class="m">Agranda letras y botones para verlos mejor con sol</span></span><span class="tog ${D.letra === 'grande' ? 'on' : ''}" role="switch" aria-checked="${D.letra === 'grande'}"></span></button></div>
-    <h3>AVISOS</h3>
-    <div class="caja lista"><button class="opc" data-a="avisos"><span class="txt"><span>Avisos al celular</span><span class="m">${{activo: 'Activados: te recuerdo viajes, pagos, cuotas, tareas y vencimientos', apagado: 'Apagados', iphone: 'En iPhone, primero agrega la app a la pantalla de inicio', bloqueado: 'Bloqueados en la configuración del celular', 'sin-soporte': 'Este navegador no permite avisos'}[pushEstado()]}</span></span><span class="tog ${pushEstado() === 'activo' ? 'on' : ''}" role="switch" aria-checked="${pushEstado() === 'activo'}"></span></button></div>
-    <h3>COPIA DE TUS DATOS</h3>
+    <h2 class="sec">General</h2>
     <div class="caja lista">
-      <button class="opc" data-a="bajar"><span class="txt"><span>Guardar una copia</span><span class="m">${D.respaldo ? 'La última fue el ' + esc(D.respaldo) : 'Todavía no has guardado ninguna'}</span></span><span class="gris">›</span></button>
-      <button class="opc" data-a="subir"><span class="txt"><span>Recuperar desde una copia</span><span class="m">Reemplaza lo que hay ahora</span></span><span class="gris">›</span></button>
+      ${fila('letra', '#4682c8', 'letra', 'Letra grande', 'Agranda letras y botones para verlos mejor con sol', `<span class="tog ${D.letra === 'grande' ? 'on' : ''}" role="switch" aria-checked="${D.letra === 'grande'}"></span>`)}
+      ${fila('campana', '#ffb020', 'avisos', 'Avisos al celular', {activo: 'Activados: te recuerdo viajes, pagos, cuotas, tareas y vencimientos', apagado: 'Apagados', iphone: 'En iPhone, primero agrega la app a la pantalla de inicio', bloqueado: 'Bloqueados en la configuración del celular', 'sin-soporte': 'Este navegador no permite avisos'}[pushEstado()], `<span class="tog ${pushEstado() === 'activo' ? 'on' : ''}" role="switch" aria-checked="${pushEstado() === 'activo'}"></span>`)}
+    </div>
+    <h2 class="sec">Copia en la nube</h2>
+    <div class="caja lista">
+      ${n ? `${fila('nube', '#6ea3e0', 'nube-ver', 'Copia automática', ultNube, `<span class="tog ${n.auto ? 'on' : ''}" role="switch" aria-checked="${!!n.auto}"></span>`)}
+      ${fila('copiar', '#ffb020', 'nube-codigo', 'Tu código para recuperarla', `<b class="amb codigo">${codigoBonito(n.codigo)}</b>`)}` : fila('nube', '#6ea3e0', 'nube-activar', 'Activar copia en la nube', 'Si cambias o pierdes el celular, recuperas todo con un código')}
+      ${fila('nube', '#969aa0', 'nube-recuperar', 'Recuperar con un código', 'Trae a este celular una copia guardada en la nube')}
+    </div>
+    <h2 class="sec">Copia en archivo</h2>
+    <div class="caja lista">
+      ${fila('copiar', '#969aa0', 'bajar', 'Guardar una copia', D.respaldo ? 'La última fue el ' + esc(D.respaldo) : 'Todavía no has guardado ninguna')}
+      ${fila('copiar', '#969aa0', 'subir', 'Recuperar desde una copia', 'Reemplaza lo que hay ahora')}
     </div>
     <input type="file" id="archivo" accept=".json,application/json" hidden>
     ${bloqueado ? '<p class="m rojo nota">Este celular no está dejando guardar los datos. Si cierras la app, se pueden perder.</p>' : ''}
     <button class="btn borrar" data-a="borrartodo">Borrar todo y empezar de nuevo</button>
     <p class="m nota">Uber Wallet · versión ${VERSION}</p>`;
 }
-
-
 function vBienvenida() {
   const b = H && H.tipo === 'bienvenida' ? H : (H = {tipo: 'bienvenida', nombre: D.nombre, apps: appsOn(), mano: '', cuenta: '', debe: {}});
   return `
@@ -232,7 +292,8 @@ function vBienvenida() {
     ${b.apps.length ? `<h3>¿CUÁNTO TE DEBE CADA APP HOY?</h3><span class="m" style="margin-top:-6px">Lo que todavía no te han pagado. Si no lo sabes, déjalo vacío.</span>
     <div class="dos">${b.apps.map(a => `<div><label class="l" for="bd${a}">${APPS[a].n}</label>${campoPlata('b-debe', b.debe[a] || '', 'bd' + a, a)}</div>`).join('')}</div>` : ''}
     <button class="btn" data-a="empezar">Empezar</button>
-    <p class="m nota">Después puedes cambiar todo esto en Ajustes.</p>`;
+    <p class="m nota">Después puedes cambiar todo esto en Ajustes.</p>
+    <button class="btn sec" data-a="nube-recuperar">${svg('nube')}Ya la usaba: recuperar con mi código</button>`;
 }
 
 function pintar() {
@@ -248,7 +309,7 @@ function pintar() {
   const conAcc = ui.tab === 'inicio' || ui.tab === 'historial';
   main.classList.toggle('sinacc', !conAcc);
   $('#acc').hidden = !conAcc;
-  $('#acc').innerHTML = conAcc ? '<button class="gasto" data-a="gasto"><i>−</i>Gasto</button><button class="viaje" data-a="viaje"><i>+</i>Viaje</button>' : '';
+  $('#acc').innerHTML = conAcc ? `<button class="gasto" data-a="gasto">${svg('menos')}Gasto</button><button class="viaje" data-a="viaje">${svg('mas')}Viaje</button>` : '';
   pintarNav();
 }
 
@@ -268,7 +329,7 @@ function abrir(estado) {
 function cerrar() { H = null; $('#hoja').hidden = true; $('#hoja').innerHTML = ''; }
 function pintarHoja() {
   const p = $('#hoja .panel'), y = p ? p.scrollTop : 0;
-  const f = {cierre: hCierre, deuda: hDeuda, tarea: hTarea, deben: hDeben, meta: hMeta, fijos: hFijos, km: hKm, mant: hMant, venc: hVenc, agregar: hAgregarAuto, agendar: hAgendar, viaje: hViaje, gasto: hGasto, cobro: hCobro, pase: hPase, ajuste: hAjuste, corregir: hCorregir, borrartodo: hBorrarTodo, subir: hSubir}[H.tipo];
+  const f = {proximos: hProximos, tarifa: hTarifa, nube: hNube, recuperar: hRecuperar, cierre: hCierre, deuda: hDeuda, tarea: hTarea, deben: hDeben, meta: hMeta, fijos: hFijos, km: hKm, mant: hMant, venc: hVenc, agregar: hAgregarAuto, agendar: hAgendar, viaje: hViaje, gasto: hGasto, cobro: hCobro, pase: hPase, ajuste: hAjuste, corregir: hCorregir, borrartodo: hBorrarTodo, subir: hSubir}[H.tipo];
   $('#hoja').innerHTML = `<div class="panel" role="dialog" aria-modal="true">${f()}</div>`;
   $('#hoja .panel').scrollTop = y;
 }
@@ -302,15 +363,15 @@ function resumenViaje() {
 function recientes() {
   const vistos = [];
   D.movs.slice().reverse().forEach(m => { if (m.t === 'viaje' && m.app === H.app && m.id !== H.id && !vistos.includes(m.gan) && vistos.length < 4) vistos.push(m.gan); });
-  return vistos.length ? `<div class="chips">${vistos.map(v => `<button class="mini" data-a="reciente" data-v="${v}">${plata(v)}</button>`).join('')}</div>` : '';
+  return vistos.length ? `<div class="chips centro">${vistos.map(v => `<button class="mini" data-a="reciente" data-v="${v}">${plata(v)}</button>`).join('')}</div>` : '';
 }
 function hViaje() {
   const part = H.app === 'particular', lista = appsOn().concat(H.app !== 'particular' && !appsOn().includes(H.app) ? [H.app] : [], ['particular']);
   const pagos = part ? [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia']] : [['tarjeta', 'Tarjeta'], ['efectivo', 'Efectivo']];
   return `${cab(H.id ? 'Editar viaje' : 'Nuevo viaje')}
-    <div><span class="l">¿De qué app?</span><div class="chips">${lista.map(a => `<button class="chip app ${H.app === a ? 'sel' : ''}" style="--c:${APPS[a].c};--t:${APPS[a].t}" data-a="h-app" data-v="${a}">${APPS[a].n}</button>`).join('')}</div></div>
+    <div class="monto-g"><label class="l" for="hg">${part ? '¿Cuánto cobraste?' : '¿Cuánto te queda a ti?'}</label>${campoPlata('gan', H.gan, 'hg', '', 'grande amb centro')}${errorDe('gan')}<div id="recientes">${recientes()}</div></div>
+    <div><span class="l">¿De qué app?</span><div class="apps4">${lista.map(a => `<button class="${H.app === a ? 'sel' : ''}" data-a="h-app" data-v="${a}">${icApp(a)}<span>${APPS[a].n}</span></button>`).join('')}</div></div>
     <div><span class="l">¿Cómo pagó el pasajero?</span><div class="seg">${pagos.map(p => `<button class="${H.pago === p[0] ? 'sel' : ''}" data-a="h-pago" data-v="${p[0]}">${p[1]}</button>`).join('')}</div></div>
-    <div><label class="l" for="hg">${part ? '¿Cuánto cobraste?' : '¿Cuánto te queda a ti?'}</label>${campoPlata('gan', H.gan, 'hg', '', 'grande amb')}${errorDe('gan')}<div id="recientes" style="margin-top:8px">${recientes()}</div></div>
     ${!part && H.pago === 'efectivo' ? `<div><label class="l" for="hm">¿Cuánto te dio el pasajero en efectivo? <span class="gris">Si es lo mismo, déjalo vacío</span></label>${campoPlata('mano', H.mano, 'hm')}</div>` : ''}
     <div id="resumen">${resumenViaje()}</div>
     ${fechaHora()}${campoNota()}
@@ -338,14 +399,14 @@ function hGasto() {
   const dx = H.deuda && D.deudas.find(x => x.id === H.deuda.id), abono = H.deuda && !H.deuda.k;
   if (H.fijo || H.deuda) return `${cab(H.id ? (abono ? 'Editar abono' : 'Editar pago') : abono ? 'Abonar' : 'Pagar')}
     <div class="resumen"><div class="r"><span>${esc(H.nota || (fx && fx.n) || (dx && dx.n) || 'Pago')}</span><b>${H.fijo ? 'Del ' + fechaCorta(H.fijo.sem) : abono ? (dx ? 'Le debes ' + plata(estadoDeuda(dx).debe + (H.id ? numero(H.monto) : 0)) : 'Abono') : 'Cuota ' + H.deuda.k + (dx ? ' de ' + dx.total : '')}</b></div></div>
-    <div><label class="l" for="hg">${abono ? '¿Cuánto abonaste?' : '¿Cuánto pagaste?'}</label>${campoPlata('monto', H.monto, 'hg', '', 'grande rojo')}${errorDe('monto')}</div>
+    <div class="monto-g"><label class="l" for="hg">${abono ? '¿Cuánto abonaste?' : '¿Cuánto pagaste?'}</label>${campoPlata('monto', H.monto, 'hg', '', 'grande rojo centro')}${errorDe('monto')}</div>
     <div><span class="l">¿De dónde salió el dinero?</span><div class="seg"><button class="${H.de === 'mano' ? 'sel' : ''}" data-a="h-de" data-v="mano">En efectivo</button><button class="${H.de === 'cuenta' ? 'sel' : ''}" data-a="h-de" data-v="cuenta">De la cuenta</button></div><p class="m" id="quedan" style="margin-top:8px">${quedan()}</p></div>
     ${fechaHora()}
     <button class="btn rojo" data-a="guardar">${H.id ? 'Guardar cambios' : abono ? 'Abonar' : 'Pagar'}</button>
     ${H.id ? '<button class="btn borrar" data-a="borrar">Borrar este pago</button>' : ''}`;
   return `${cab(H.id ? 'Editar gasto' : 'Nuevo gasto')}
-    <div><label class="l" for="hg">¿Cuánto gastaste?</label>${campoPlata('monto', H.monto, 'hg', '', 'grande rojo')}${errorDe('monto')}</div>
-    <div><span class="l">¿En qué?</span><div class="cats">${CATS_ELEGIR.map(k => `<button class="${H.cat === k ? 'sel' : ''}" style="--c:${CATS[k].c}" data-a="h-cat" data-v="${k}"><span class="ic">${CATS[k].l}</span>${CATS[k].n}</button>`).join('')}</div></div>
+    <div class="monto-g"><label class="l" for="hg">¿Cuánto gastaste?</label>${campoPlata('monto', H.monto, 'hg', '', 'grande rojo centro')}${errorDe('monto')}</div>
+    <div><span class="l">¿En qué?</span><div class="cats">${CATS_ELEGIR.map(k => `<button class="${H.cat === k ? 'sel' : ''}" style="--c:${CATS[k].c}" data-a="h-cat" data-v="${k}">${tile(k, CATS[k].c)}<span>${CATS[k].n}</span></button>`).join('')}</div></div>
     ${hTaller()}
     <div><span class="l">¿De dónde salió el dinero?</span><div class="seg"><button class="${H.de === 'mano' ? 'sel' : ''}" data-a="h-de" data-v="mano">En efectivo</button><button class="${H.de === 'cuenta' ? 'sel' : ''}" data-a="h-de" data-v="cuenta">De la cuenta</button></div><p class="m" id="quedan" style="margin-top:8px">${quedan()}</p></div>
     ${fechaHora()}${campoNota()}
@@ -419,7 +480,7 @@ function hBorrarTodo() {
 }
 function hSubir() {
   return `${cab('Recuperar una copia')}
-    <p>La copia tiene <b>${H.datos.movs.length}</b> movimientos${H.datos.respaldo ? `, guardada el ${esc(H.datos.respaldo)}` : ''}. Lo que hay ahora en la app se reemplaza.</p>
+    <p>La copia tiene <b>${H.datos.movs.length}</b> movimientos${H.datos.copiaF ? `, guardada ${cuandoFue(H.datos.copiaF)}` : H.datos.respaldo ? `, guardada el ${esc(H.datos.respaldo)}` : ''}. Lo que hay ahora en la app se reemplaza.</p>
     <button class="btn" data-a="guardar">Recuperar</button>
     <button class="btn sec" data-a="cerrar">Cancelar</button>`;
 }
@@ -433,6 +494,12 @@ function poner(m) {
 }
 function guardarHoja() {
   const t = H.tipo, base = {f: H.f || hoy(), h: H.h || '00:00', nota: (H.nota || '').trim()};
+  if (t === 'tarifa') {
+    if (!numero(H.base) && !numero(H.km)) return fallo('km', 'Escribe al menos el precio por km.');
+    D.tarifa = {base: numero(H.base), km: numero(H.km), min: numero(H.min)}; guardar(); pedirSincro();
+    if (H.volver) { H = H.volver; pintarHoja(); aviso('Tarifa guardada'); } else fin('Tarifa guardada');
+    return;
+  }
   if (t === 'viaje') {
     const g = numero(H.gan); if (!g) return fallo('gan', 'Escribe cuánto te queda a ti.');
     const m = Object.assign({t, app: H.app, pago: H.pago, gan: g}, base);
@@ -484,7 +551,7 @@ function guardarHoja() {
   } else if (t === 'borrartodo') {
     const v = D; D = inicial(); D.nombre = v.nombre; D.dispositivo = v.dispositivo; D.push = v.push; D.auto = Object.assign(v.auto, {desde: hoy()}); D.meta = v.meta; D.letra = v.letra; D.clientes = v.clientes; ui.tab = 'inicio'; fin('Listo, empiezas de cero'); sincronizar(true);
   } else if (t === 'subir') {
-    const v = D; D = H.datos; D.listo = true; D.dispositivo = v.dispositivo; D.push = v.push; D.sincro = null; fin('Copia recuperada'); sincronizar(true);
+    const v = D; D = H.datos; D.listo = true; D.dispositivo = v.dispositivo; D.push = v.push; D.sincro = null; D.nube = H.nube || v.nube || null; delete D.copiaF; fin('Copia recuperada'); sincronizar(true);
   }
 }
 function fin(txt) { guardar(); cerrar(); pintar(); aviso(txt); pedirSincro(); }
@@ -519,14 +586,17 @@ function bajarCopia() {
     guardar(); pintar(); aviso('Copia guardada en Descargas');
   } catch (e) { aviso('No se pudo guardar la copia'); }
 }
+function normalizarCopia(d) {
+  const base = inicial(); PAGAN.forEach(a => { d.apps[a] = Object.assign({}, base.apps[a], d.apps[a]); }); if (!Array.isArray(d.agenda)) d.agenda = []; arreglarAuto(d); arreglarMeta(d); arreglarDeudas(d); arreglarExtras(d);
+  return Object.assign(base, d);
+}
 function leerCopia(file) {
   const r = new FileReader();
   r.onload = () => {
     try {
       const d = JSON.parse(r.result);
       if (!d || !Array.isArray(d.movs) || !d.apps) throw 0;
-      const base = inicial(); PAGAN.forEach(a => { d.apps[a] = Object.assign({}, base.apps[a], d.apps[a]); }); if (!Array.isArray(d.agenda)) d.agenda = []; arreglarAuto(d); arreglarMeta(d); arreglarDeudas(d); arreglarExtras(d);
-      abrir({tipo: 'subir', datos: Object.assign(base, d)});
+      abrir({tipo: 'subir', datos: normalizarCopia(d)});
     } catch (e) { aviso('Ese archivo no es una copia de Uber Wallet'); }
   };
   r.readAsText(file);
@@ -558,13 +628,12 @@ function ruta(a) { return [a.desde, a.hasta].filter(Boolean).join(' → '); }
 function tarjetaAgenda({a, f, hecho}) {
   const sub = repTexto(a) || (a.precio ? 'Precio acordado' : '');
   return `<div class="ag ${a.rep !== 'no' ? 'rep' : ''} ${hecho ? 'hecho' : ''}">
-    <button class="ag-top" data-a="ag-editar" data-v="${a.id}" data-f="${f}"><span class="ag-h">${esc(a.h)}</span><span class="txt"><b>${esc(a.cliente || 'Viaje agendado')}</b>${ruta(a) ? `<span class="m">${esc(ruta(a))}</span>` : ''}</span></button>
-    <div class="r ag-med"><span class="m">${esc(sub)}</span>${a.precio ? `<b class="amb">${plata(a.precio)}</b>` : ''}</div>
-    ${hecho ? '<span class="ok">✓ Ya lo hiciste</span>' : `<span class="aviso-t">${a.aviso ? '<i>!</i>' : ''}${textoAviso(a.aviso)}</span>
-    <div class="ag-bot">${a.desde || a.hasta ? `<a class="mini-b ir" href="${esc(waze(a.desde || a.hasta))}" target="_blank" rel="noopener">Iniciar viaje</a>` : ''}${a.desde && a.hasta ? `<a class="mini-b ir2" href="${esc(waze(a.hasta))}" target="_blank" rel="noopener">Ir al destino</a>` : ''}${a.tel ? `<a class="mini-b" href="tel:${esc(a.tel.replace(/[^\d+]/g, ''))}">Llamar</a>` : ''}<button class="mini-b si" data-a="ag-hecho" data-v="${a.id}" data-f="${f}">Ya lo hice</button></div>`}
+    <button class="ag-top" data-a="ag-editar" data-v="${a.id}" data-f="${f}"><span class="ag-h">${esc(a.h)}</span><span class="txt"><b>${esc(a.cliente || 'Viaje agendado')}</b>${ruta(a) ? `<span class="m ag-ruta">${svg('ruta')}<span>${esc(ruta(a))}</span></span>` : ''}</span></button>
+    ${sub || a.precio ? `<div class="r ag-med"><span class="m">${esc(sub)}</span>${a.precio ? `<b class="amb">${plata(a.precio)}</b>` : ''}</div>` : ''}
+    ${hecho ? `<span class="ok">${svg('check')} Ya lo hiciste</span>` : `<span class="aviso-t">${a.aviso ? svg('campana') : ''}${textoAviso(a.aviso)}</span>
+    <div class="ag-bot">${a.desde || a.hasta ? `<a class="mini-b ir" href="${esc(waze(a.desde || a.hasta))}" target="_blank" rel="noopener">${svg('nav')}Iniciar viaje</a>` : ''}${a.desde && a.hasta ? `<a class="mini-b ir2" href="${esc(waze(a.hasta))}" target="_blank" rel="noopener">Ir al destino</a>` : ''}${a.tel ? `<a class="mini-b" href="tel:${esc(a.tel.replace(/[^\d+]/g, ''))}">${svg('tel')}Llamar</a>` : ''}<button class="mini-b si" data-a="ag-hecho" data-v="${a.id}" data-f="${f}">${svg('check')}Ya lo hice</button></div>`}
   </div>`;
 }
-
 function cajaAvisos() {
   const e = pushEstado();
   if (e === 'activo') return D.sincro && D.sincro.error ? '<div class="caja aviso-c"><b>Avisos al celular</b><span class="m">No se pudieron actualizar los avisos. Se vuelve a intentar cuando tengas internet.</span></div>' : '';
@@ -591,17 +660,17 @@ function vAgenda() {
   return `
     <div class="tit"><h1>Agenda</h1><button class="pill" data-a="agendar">+ Viaje</button></div>
     ${cajaAvisos()}
-    <div class="semnav"><button data-a="ag-sem" data-v="-1" aria-label="Semana anterior">‹</button><h2>${cap(MESES[m.getMonth()])} ${m.getFullYear()}</h2>${ui.dia !== hoy() ? '<button class="link" data-a="ag-dia" data-v="' + hoy() + '">Hoy</button>' : ''}<button data-a="ag-sem" data-v="1" aria-label="Semana siguiente">›</button></div>
-    <div class="tira">${tira}</div>
+    <div class="caja semana-c"><div class="semnav"><button data-a="ag-sem" data-v="-1" aria-label="Semana anterior">‹</button><h2>${cap(MESES[m.getMonth()])} ${m.getFullYear()}</h2>${ui.dia !== hoy() ? '<button class="link" data-a="ag-dia" data-v="' + hoy() + '">Hoy</button>' : ''}<button data-a="ag-sem" data-v="1" aria-label="Semana siguiente">›</button></div>
+    <div class="tira">${tira}</div></div>
     ${bloques || `<div class="caja vacio">No tienes viajes agendados ${ui.dia === hoy() ? 'esta semana' : 'en estos días'}.<br>Toca <b class="amb">+ Viaje</b> para agendar uno.</div>`}
     ${bloques ? '<p class="m nota">"Ya lo hice" carga el viaje con el precio acordado.</p>' : ''}`;
 }
 
 /* agendar o editar un viaje de la agenda */
 function nuevoAgendado(a, f) {
-  if (a) return abrir({tipo: 'agendar', id: a.id, cliente: a.cliente, tel: a.tel, desde: a.desde, hasta: a.hasta, f: a.f, h: a.h, precio: a.precio || '', aviso: a.aviso, rep: a.rep, app: a.app, fOcu: f});
+  if (a) return abrir({tipo: 'agendar', id: a.id, cliente: a.cliente, tel: a.tel, desde: a.desde, hasta: a.hasta, km: a.km || '', f: a.f, h: a.h, precio: a.precio || '', aviso: a.aviso, rep: a.rep, app: a.app, fOcu: f});
   const ult = D.agenda[D.agenda.length - 1];
-  abrir({tipo: 'agendar', cliente: '', tel: '', desde: '', hasta: '', f: ui.dia < hoy() ? hoy() : ui.dia, h: '', precio: '', aviso: ult ? ult.aviso : 30, rep: 'no', app: 'particular'});
+  abrir({tipo: 'agendar', cliente: '', tel: '', desde: '', hasta: '', km: '', f: ui.dia < hoy() ? hoy() : ui.dia, h: '', precio: '', aviso: ult ? ult.aviso : 30, rep: 'no', app: 'particular'});
 }
 function previaAviso() {
   if (!H.aviso) return '<span class="m">Sin aviso para este viaje.</span>';
@@ -612,24 +681,51 @@ function previaAviso() {
   return `<span class="m">${pushEstado() === 'activo' ? 'Te llegará un aviso al celular' : 'Si activas los avisos, te llegará uno'} ${cuando}:</span><b>${esc(t.titulo)}</b>`;
 }
 function hAgendar() {
+  const wz = H.hasta || H.desde;
   return `${cab(H.id ? 'Editar viaje agendado' : 'Agendar viaje')}
     ${chipsClientes()}
     <div class="dos"><div><label class="l" for="ac">Cliente</label><div class="campo"><input id="ac" data-c="cliente" value="${esc(H.cliente)}" maxlength="30" placeholder="Ej: Marta"></div></div>
     <div><label class="l" for="at">Teléfono (opcional)</label><div class="campo"><input id="at" data-c="tel" value="${esc(H.tel)}" maxlength="20" inputmode="tel" placeholder="Ej: 11 2345 6789"></div></div></div>
-    <div><label class="l" for="ad">Dónde lo buscas</label><div class="campo"><input id="ad" data-c="desde" value="${esc(H.desde)}" maxlength="80" autocomplete="street-address" placeholder="Dirección, ej: Av. Corrientes 1234, CABA"></div></div>
-    <div><label class="l" for="ah">A dónde va</label><div class="campo"><input id="ah" data-c="hasta" value="${esc(H.hasta)}" maxlength="80" placeholder="Dirección, ej: Hospital Italiano, CABA"></div><p class="m" style="margin-top:6px">"Iniciar viaje" abre Waze para ir a buscarlo, e "Ir al destino" lo lleva a donde va.</p></div>
+    <div><span class="l">Recorrido</span><div class="recorrido">
+      <div class="rec-f"><i class="pa"></i><span class="rec-t"><label for="ad">Dónde lo buscas</label><input id="ad" data-c="desde" value="${esc(H.desde)}" maxlength="80" autocomplete="street-address" placeholder="Ej: Av. Corrientes 1234, CABA"></span></div>
+      <div class="rec-f"><i class="pb"></i><span class="rec-t"><label for="ah">A dónde va</label><input id="ah" data-c="hasta" value="${esc(H.hasta)}" maxlength="80" placeholder="Ej: Hospital Italiano, CABA"></span></div>
+    </div><p class="m" style="margin-top:7px">"Iniciar viaje" abre Waze para ir a buscarlo, e "Ir al destino" lo lleva a donde va.</p></div>
     <div class="dos"><div><label class="l" for="hf">${H.rep === 'no' ? 'Día' : 'Desde el día'}</label><div class="campo"><input id="hf" type="date" data-c="f" value="${H.f}"></div></div>
     <div><label class="l" for="hh">Hora</label><div class="campo"><input id="hh" type="time" data-c="h" value="${H.h}"></div>${errorDe('h')}</div></div>
+    <div class="dos"><div><label class="l" for="ak">¿Cuántos km son?</label>${campoNum('km', H.km, 'ak', 'km')}</div>
+    <div><span class="l">Míralo en Waze</span><a class="btn-waze ${wz ? '' : 'off'}" ${wz ? `href="${esc(waze(wz))}"` : ''} target="_blank" rel="noopener">${svg('nav')}Abrir Waze</a></div></div>
+    <div id="cotiza">${cotizacion()}</div>
     <div><label class="l" for="ap">Precio acordado (opcional)</label>${campoPlata('precio', H.precio, 'ap', '', 'amb')}</div>
-    <div><span class="l">Avisarme</span><div class="chips">${AVISAR.map(([n, t]) => `<button class="chip ${H.aviso === n ? 'sel' : ''}" data-a="h-aviso" data-v="${n}">${t}</button>`).join('')}</div></div>
-    <div><span class="l">Repetir</span><div class="chips">${REPETIR.map(([k, t]) => `<button class="chip ${H.rep === k ? 'sel' : ''}" data-a="h-rep" data-v="${k}">${t}</button>`).join('')}</div></div>
+    <div><span class="l">Avisarme</span><div class="segn" style="--n:${AVISAR.length}">${AVISAR.map(([n, t]) => `<button class="${H.aviso === n ? 'sel' : ''}" data-a="h-aviso" data-v="${n}">${t}</button>`).join('')}</div></div>
+    <div><span class="l">Repetir</span><div class="segn" style="--n:${REPETIR.length}">${REPETIR.map(([k, t]) => `<button class="${H.rep === k ? 'sel' : ''}" data-a="h-rep" data-v="${k}">${t}</button>`).join('')}</div></div>
     <div class="resumen" id="previa">${previaAviso()}</div>
     <button class="btn" data-a="guardar">${H.id ? 'Guardar cambios' : 'Guardar en la agenda'}</button>
     ${H.id ? (H.rep !== 'no' && H.fOcu ? `<button class="btn sec" data-a="a-saltar">Quitar solo el ${DIAS[aFecha(H.fOcu).getDay()]} ${aFecha(H.fOcu).getDate()}</button><button class="btn borrar" data-a="a-borrar">Borrar todas las repeticiones</button>` : '<button class="btn borrar" data-a="a-borrar">Borrar de la agenda</button>') : ''}`;
 }
+/* cotizar un viaje particular con la tarifa de Ajustes */
+const tieneTarifa = () => !!(D.tarifa && (D.tarifa.base || D.tarifa.km));
+function precioSugerido(km) { const t = D.tarifa; return Math.max(t.min || 0, redondear((t.base || 0) + km * (t.km || 0))); }
+function cotizacion() {
+  const km = numero(H.km), t = D.tarifa;
+  if (!tieneTarifa()) return '<div class="cotiza"><span class="m">Pon tu tarifa (base y precio por km) y te sugiero cuánto cobrar.</span><button class="mini-b" data-a="tarifa">Poner tarifa</button></div>';
+  if (!km) return '<div class="cotiza"><span class="m">Escribe los km del viaje y te digo cuánto cobrar.</span></div>';
+  const p = precioSugerido(km), minimo = t.min && p === t.min && (t.base || 0) + km * (t.km || 0) < t.min;
+  return `<div class="cotiza"><div class="r"><span class="pt"><span class="m">Precio sugerido</span><b class="cot-n">${plata(p)}</b></span><button class="mini-b si" data-a="usar-precio" data-v="${p}">Usar</button></div><span class="m">${minimo ? `Tu precio mínimo es ${plata(t.min)}` : `${plata(t.base || 0)} de base + ${miles(km)} km × ${plata(t.km || 0)}`}</span></div>`;
+}
+function abrirTarifa(volver) { const t = D.tarifa; abrir({tipo: 'tarifa', base: t.base || '', km: t.km || '', min: t.min || '', volver: volver || null}); }
+function hTarifa() {
+  const ej = numero(H.base) + 10 * numero(H.km);
+  return `${cab('Tu tarifa')}
+    <span class="m" style="margin-top:-8px">Con esto te sugiero el precio de los viajes particulares.</span>
+    <div><label class="l" for="tb">Base (lo que cobras por subir)</label>${campoPlata('base', H.base, 'tb')}</div>
+    <div><label class="l" for="tk">Precio por km</label>${campoPlata('km', H.km, 'tk')}</div>
+    <div><label class="l" for="tm">Precio mínimo (opcional)</label>${campoPlata('min', H.min, 'tm')}</div>
+    <div class="resumen" id="previa">${ej ? `<div class="r"><span>Un viaje de 10 km</span><b class="amb">${plata(Math.max(numero(H.min), redondear(ej)))}</b></div>` : '<span class="m">Escribe la base y el precio por km.</span>'}</div>
+    <button class="btn" data-a="guardar">Guardar tarifa</button>`;
+}
 function guardarAgendado() {
   if (!H.h) return fallo('h', 'Elige la hora.');
-  const a = {cliente: (H.cliente || '').trim(), tel: (H.tel || '').trim(), desde: (H.desde || '').trim(), hasta: (H.hasta || '').trim(), f: H.f || hoy(), h: H.h, precio: numero(H.precio), aviso: H.aviso, rep: H.rep, app: 'particular'};
+  const a = {cliente: (H.cliente || '').trim(), tel: (H.tel || '').trim(), desde: (H.desde || '').trim(), hasta: (H.hasta || '').trim(), km: numero(H.km) || 0, f: H.f || hoy(), h: H.h, precio: numero(H.precio), aviso: H.aviso, rep: H.rep, app: 'particular'};
   recordarCliente(a);
   if (H.id) { const v = D.agenda.find(x => x.id === H.id); Object.assign(v, a); }
   else D.agenda.push(Object.assign({id: uid(), hechos: [], saltar: []}, a));
@@ -807,63 +903,62 @@ function vAuto() {
 function vFijos() {
   const a = A(), sem = proximoPago();
   if (!sem) return '<div class="caja vacio">No tienes pagos fijos anotados.<br>Toca <b class="amb">Editar</b> para agregarlos.</div>';
-  const falta = faltaDe(sem), t = tienes(), p = Math.min(1, falta ? t / falta : 1), n = diasHasta(sem), pagos = pagosDe(sem);
-  const filas = a.fijos.map(x => `<div class="fila"><span class="txt"><span><b>${esc(x.n)}</b></span><span class="m">${x.lim ? 'Fecha límite del mes: el ' + x.lim : 'Cada ' + DIAS[a.dia]}</span></span><span class="num">${plata(x.monto)}</span>${pagos[x.id] ? '<span class="pagado">✓ Pagado</span>' : `<button class="mp" data-a="fijo-pagar" data-v="${x.id}" data-f="${sem}">Pagar</button>`}</div>`).join('');
+  const falta = faltaDe(sem), t = tienes(), p = Math.min(1, falta ? t / falta : 1), pagos = pagosDe(sem), pc = Math.round(p * 100);
+  const colores = ['#ffb020', '#3ca0aa', '#4682c8', '#d65a3c', '#7440d6'];
+  const filas = a.fijos.map((x, i) => `<div class="fila">${tile(/gas|gnc/i.test(x.n) ? 'gnc' : /seguro/i.test(x.n) ? 'seguro' : 'auto', colores[i % colores.length])}<span class="txt"><span><b>${esc(x.n)}</b></span><span class="m">${x.lim ? 'Fecha límite del mes: el ' + x.lim : 'Cada ' + DIAS[a.dia]}</span></span><span class="num">${plata(x.monto)}</span>${pagos[x.id] ? '<span class="pagado">✓ Pagado</span>' : `<button class="mp" data-a="fijo-pagar" data-v="${x.id}" data-f="${sem}">Pagar</button>`}</div>`).join('');
   const m = aFecha(hoy()), ini = primerPago();
-  let lista = '';
+  let semanas = '', pagadas = 0, cuenta = 0;
   for (let s = proximoDia(aTexto(new Date(m.getFullYear(), m.getMonth(), 1)), a.dia); aFecha(s).getMonth() === m.getMonth(); s = sumDias(s, 7)) {
     const f = faltaDe(s), d = diasHasta(s), antes = s < ini;
-    let est = '', cl = '', marca = 'vac';
-    if (antes) { est = ''; marca = 'vac'; }
+    let est = '', corto = '', cl = '', marca = 'vac';
+    if (antes) marca = 'vac';
     else if (!f) { est = 'Pagado'; cl = 'amb'; marca = 'si'; }
-    else if (f < totalFijos()) { est = d < 0 ? 'Falta ' + plata(f) : 'Pagaste una parte'; cl = d <= 1 ? 'rojo' : 'amb'; marca = d <= 1 ? 'ya' : 'vac'; }
-    else if (d < 0) { est = 'Atrasado'; cl = 'rojo'; marca = 'ya'; }
-    else if (d === 0) { est = 'Hoy'; cl = 'rojo'; marca = 'ya'; }
-    else if (d === 1) { est = 'Mañana'; cl = 'rojo'; marca = 'ya'; }
-    lista += `<div class="fila semp ${antes ? 'antes' : ''}"><span class="marca ${marca}"></span><span class="txt"><span>${cap(fechaCorta(s))}</span></span><span class="num gris">${plata(totalFijos())}</span><span class="est ${cl}">${est}</span></div>`;
+    else if (f < totalFijos()) { est = d < 0 ? 'Falta ' + plata(f) : 'Pagaste una parte'; corto = d < 0 ? 'Falta' : 'Parte'; cl = d <= 1 ? 'rojo' : 'amb'; marca = d <= 1 ? 'ya' : 'vac'; }
+    else if (d < 0) { est = corto = 'Atrasado'; cl = 'rojo'; marca = 'ya'; }
+    else if (d === 0) { est = corto = 'Hoy'; cl = 'rojo'; marca = 'ya'; }
+    else if (d === 1) { est = corto = 'Mañana'; cl = 'rojo'; marca = 'ya'; }
+    if (!antes) { cuenta++; if (!f) pagadas++; }
+    semanas += `<div class="semp ${marca} ${antes ? 'antes' : ''}" ${est ? `title="${esc(est)}"` : ''} aria-label="${esc(cap(fechaCorta(s)) + (est ? ': ' + est : ''))}"><span class="m">${DIAS[a.dia].slice(0, 3)}</span><b>${aFecha(s).getDate()}</b>${marca === 'si' ? `<i class="ok-i">${svg('check')}</i>` : corto ? `<em class="${cl}">${corto}</em>` : '<i class="vac-i"></i>'}</div>`;
   }
   const antes = DIAS[(a.dia + 6) % 7];
   return `
-    <div class="caja hero-c">
-      <span class="m">${cuandoPago(sem)}</span>
-      <span class="enorme">${plata(falta)}</span>
-      <span class="m">Tienes ${plata(t)} entre efectivo y cuenta</span>
-      <div class="barra"><i style="width:${Math.round(p * 100)}%"></i></div>
-      <div class="r">${t >= falta ? '<b class="amb">Ya te alcanza</b>' : `<b class="rojo">Te faltan ${plata(falta - t)}</b>`}<b class="amb">${Math.round(p * 100)}%</b></div>
+    <div class="caja alta hero-c">
+      <div class="hero-f"><span class="meta-izq"><span class="m">${cuandoPago(sem)}</span><span class="enorme">${plata(falta)}</span><span class="m">Tienes ${plata(t)} entre efectivo y cuenta</span>
+      ${t >= falta ? '<b class="amb">Ya te alcanza</b>' : `<b class="rojo">Te faltan ${plata(falta - t)}</b>`}</span>
+      <span class="anillo chico" style="--p:${pc}"><b>${pc}%</b></span></div>
     </div>
-    <h3>CADA ${DIAS[a.dia].toUpperCase()}</h3>
+    <h2 class="sec">Cada ${DIAS[a.dia]}</h2>
     <div class="caja lista">${filas}</div>
-    <h3>${MESES[m.getMonth()].toUpperCase()}</h3>
-    <div class="caja lista">${lista}</div>
-    <div class="resumen"><span>${pushEstado() === 'activo' ? 'Te aviso' : 'Si activas los avisos, te aviso'} el ${antes} a las 21 y el ${DIAS[a.dia]} a las 9.</span></div>
+    <h2 class="sec">${cap(MESES[m.getMonth()])}</h2>
+    <div class="semanas">${semanas}</div>
+    <p class="m">${plata(totalFijos())} cada semana · ${pagadas} de ${cuenta} ${cuenta === 1 ? 'pagada' : 'pagadas'}</p>
+    <p class="m nota-ic">${svg('campana')}<span>${pushEstado() === 'activo' ? 'Te aviso' : 'Si activas los avisos, te aviso'} el ${antes} a las 21 y el ${DIAS[a.dia]} a las 9.</span></p>
     ${pushEstado() === 'activo' ? '' : cajaAvisos()}
     <p class="m nota">Pagar lo descuenta de tu dinero y queda en Gastos.</p>`;
 }
-
 function vMant() {
   const a = A();
   const km = a.mant.map(x => {
-    const e = estadoKm(x);
+    const e = estadoKm(x), col = !e ? '#969aa0' : e.pasado ? '#f0483c' : e.cerca ? '#ffb020' : '#4682c8';
     const der = e ? `<b class="${e.pasado ? 'rojo' : e.cerca ? 'amb' : 'azul'}">${textoKm(e)}</b>` : '<span class="m">Toca para completar</span>';
     const sub = `Cada ${miles(x.cada)} km` + (x.ult != null ? ` · el último fue a los ${miles(x.ult)} km` : '');
-    return `<button class="caja km-c" data-a="mant-editar" data-v="${x.id}"><div class="r"><b>${esc(x.n)}</b>${der}</div>${e ? `<div class="barra ${e.pasado ? 'ro' : e.cerca ? '' : 'az'}"><i style="width:${Math.round(e.p * 100)}%"></i></div>` : ''}<span class="m">${sub}</span></button>`;
+    return `<button class="caja km-c" data-a="mant-editar" data-v="${x.id}">${tile(/aceite/i.test(x.n) ? 'lavado' : 'taller', col)}<span class="km-t"><span class="r"><b>${esc(x.n)}</b>${der}</span>${e ? `<span class="barra ${e.pasado ? 'ro' : e.cerca ? '' : 'az'}"><i style="width:${Math.round(e.p * 100)}%"></i></span>` : ''}<span class="m">${sub}</span></span></button>`;
   }).join('');
   const venc = vencOrden().map(v => {
-    const n = diasHasta(v.f);
-    return `<button class="fila" data-a="venc-editar" data-v="${v.id}"><span class="punto ${colorVenc(n)}"></span><span class="txt"><span><b>${esc(v.n)}</b></span><span class="m">${esc([v.nota, 'Vence el ' + fechaLarga(v.f)].filter(Boolean).join(' · '))}</span></span><span class="num ${colorVenc(n)}">${textoFalta(n)}</span></button>`;
+    const n = diasHasta(v.f), c = colorVenc(n), col = c === 'rojo' ? '#f0483c' : c === 'amb' ? '#ffb020' : '#969aa0';
+    return `<button class="fila" data-a="venc-editar" data-v="${v.id}">${tile(/seguro/i.test(v.n) ? 'seguro' : /patente/i.test(v.n) ? 'deuda' : /licencia|registro/i.test(v.n) ? 'persona' : 'cal', col)}<span class="txt"><span><b>${esc(v.n)}</b></span><span class="m">${esc([v.nota, 'Vence el ' + fechaLarga(v.f)].filter(Boolean).join(' · '))}</span></span><span class="est-c ${c}">${textoFalta(n)}</span></button>`;
   }).join('');
   return `
-    <div class="caja r"><div><span class="m">Kilometraje</span><b class="km-n">${a.km ? miles(a.km) + ' km' : 'Sin anotar'}</b>${a.kmF ? `<span class="m">Anotado el ${fechaCorta(a.kmF)}</span>` : ''}</div><button class="mini-b" data-a="km-editar">Actualizar</button></div>
+    <div class="caja alta km-hero">${tile('km', '#ffb020', 'g')}<span class="pt"><b class="km-n">${a.km ? miles(a.km) + ' km' : 'Sin anotar'}</b>${a.kmF ? `<span class="m">Anotado el ${fechaCorta(a.kmF)}</span>` : '<span class="m">Kilometraje</span>'}</span><button class="mini-b" data-a="km-editar">Actualizar</button></div>
     ${!a.km ? '<p class="m">Anota el kilometraje y te digo cuánto falta para cada cambio.</p>' : ''}
-    <h3>POR KILÓMETROS</h3>
+    <h2 class="sec">Por kilómetros</h2>
     ${km || '<div class="caja vacio">No tienes nada por kilómetros.</div>'}
-    <h3>POR FECHA</h3>
+    <h2 class="sec">Por fecha</h2>
     ${venc ? `<div class="caja lista">${venc}</div>` : '<div class="caja vacio">Agrega el seguro, la patente o la licencia<br>y te aviso antes de que venzan.</div>'}
-    <div class="resumen"><span>${pushEstado() === 'activo' ? 'Te aviso' : 'Si activas los avisos, te aviso'} 7 días y 1 día antes de cada fecha.</span></div>
+    <p class="m nota-ic">${svg('campana')}<span>${pushEstado() === 'activo' ? 'Te aviso' : 'Si activas los avisos, te aviso'} 7 días y 1 día antes de cada fecha, y el mismo día.</span></p>
     ${pushEstado() === 'activo' ? '' : cajaAvisos()}
     <p class="m nota">Al cargar un gasto de Taller, te pregunta si fue el cambio de aceite o el service.</p>`;
 }
-
 /* hojas del auto */
 const campoNum = (c, v, id, suf, extra) => `<div class="campo"><input ${id ? `id="${id}"` : ''} data-c="${c}" ${extra ? `data-v="${extra}"` : ''} value="${v ? miles(numero(v)) : ''}" inputmode="numeric" autocomplete="off" placeholder="0">${suf ? `<span class="pre">${suf}</span>` : ''}</div>`;
 
@@ -1034,29 +1129,27 @@ function porViaje() {
 function tarjetaMeta() {
   const m = metaHoy(), f = hoy(), h = ganadoEl(f);
   if (!m.diaria) return '';
-  if (!trabajaEl(f)) return `<div class="caja meta-c libre"><button class="meta-top" data-a="meta"><div class="r"><span class="m">Meta de hoy</span></div><b>Hoy es tu día libre</b>${h.g ? `<span class="m">Igual ganaste ${plata(h.g)}</span>` : ''}</button>${lineaJornada()}</div>`;
-  const p = Math.min(1, h.g / m.diaria), falta = m.diaria - h.g;
-  return `<div class="caja meta-c"><button class="meta-top" data-a="meta">
-    <div class="r"><span class="m">Meta de hoy</span>${falta <= 0 ? '<b class="amb">¡Llegaste!</b>' : ''}</div>
-    <div class="meta-n"><span class="enorme ${falta <= 0 ? 'amb' : ''}">${plata(h.g)}</span><span class="m">de ${plata(m.diaria)}</span></div>
-    <div class="barra"><i style="width:${Math.round(p * 100)}%"></i></div>
+  if (!trabajaEl(f)) return `<div class="caja alta meta-c libre"><button class="meta-top" data-a="meta"><span class="meta-izq"><span class="m">Meta de hoy</span><b>Hoy es tu día libre</b>${h.g ? `<span class="m">Igual ganaste ${plata(h.g)}</span>` : ''}</span></button>${lineaJornada()}</div>`;
+  const p = Math.min(1, h.g / m.diaria), falta = m.diaria - h.g, pc = Math.round(p * 100);
+  return `<div class="caja alta meta-c"><button class="meta-top" data-a="meta">
+    <span class="meta-izq"><span class="m">Meta de hoy</span><span class="enorme ${falta <= 0 ? 'amb' : ''}">${plata(h.g)}</span><span class="m">de ${plata(m.diaria)}</span><b class="amb">${falta <= 0 ? '¡Llegaste!' : 'Te faltan ' + plata(falta)}</b></span>
+    <span class="anillo" style="--p:${pc}"><b>${pc}%</b><span>de la meta</span></span>
   </button>${lineaJornada()}</div>`;
 }
-
 function abrirMeta() { abrir({tipo: 'meta', dias: D.meta.dias.slice(), paraTi: D.meta.paraTi, avisos: Object.assign({}, D.meta.avisos)}); }
 function cuerpoMeta() {
   const m = calcularMeta(H.dias, numero(H.paraTi));
   const sg = m.g.semanas ? `Promedio de tus últimas ${m.g.semanas === 1 ? 'semana' : m.g.semanas + ' semanas'}` : m.g.total ? 'Lo que llevas esta semana' : 'Se calcula cuando cargues gastos';
-  return `<div class="caja lista">
-      <div class="fila"><span class="txt"><span><b>Pagos fijos</b></span><span class="m">${plata(totalFijos())} por semana ÷ ${m.n} ${m.n === 1 ? 'día' : 'días'}</span></span><span class="num">${plata(m.fijos)}</span></div>
-      <div class="fila"><span class="txt"><span><b>Combustible y gastos</b></span><span class="m">${sg}</span></span><span class="num">${plata(m.gastos)}</span></div>
-      ${m.cuotas.total ? `<div class="fila"><span class="txt"><span><b>Cuotas de deudas</b></span><span class="m">${plata(m.cuotas.total)} en 30 días ÷ ${m.cuotas.dias} días</span></span><span class="num">${plata(m.cuotas.diaria)}</span></div>` : ''}
-      <div class="fila"><span class="txt"><span><b>Para ti</b></span><span class="m">Lo que quieres ganar limpio</span></span>${campoPlata('paraTi', H.paraTi, 'mp', '', 'amb chico')}</div>
-      <div class="fila"><span class="txt"><span><b>Meta de cada día</b></span></span><span class="num amb grande-n">${plata(m.diaria)}</span></div>
+  return `<div class="caja lista meta-l">
+      <div class="fila">${tile('auto', '#ffb020')}<span class="txt"><span><b>Pagos fijos</b></span><span class="m">${plata(totalFijos())} por semana ÷ ${m.n} ${m.n === 1 ? 'día' : 'días'}</span></span><span class="num">${plata(m.fijos)}</span></div>
+      <div class="fila">${tile('nafta', '#d65a3c')}<span class="txt"><span><b>Combustible y gastos</b></span><span class="m">${sg}</span></span><span class="num">${plata(m.gastos)}</span></div>
+      ${m.cuotas.total ? `<div class="fila">${tile('deuda', '#f0483c')}<span class="txt"><span><b>Cuotas de deudas</b></span><span class="m">${plata(m.cuotas.total)} en 30 días ÷ ${m.cuotas.dias} días</span></span><span class="num">${plata(m.cuotas.diaria)}</span></div>` : ''}
+      <div class="fila">${tile('persona', '#50c878')}<span class="txt"><span><b>Para ti</b></span><span class="m">Lo que quieres ganar limpio</span></span>${campoPlata('paraTi', H.paraTi, 'mp', '', 'amb chico')}</div>
+      <div class="fila total-f"><span class="txt"><span><b>Meta de cada día</b></span></span><span class="num amb grande-n">${plata(m.diaria)}</span></div>
     </div>
-    <div class="resumen"><span class="l" style="margin:0">Así queda</span>
-      <div class="r"><span>Meta de la semana</span><b class="amb">${plata(m.semana)}</b></div>
-      <div class="r"><span>Te queda limpio por semana</span><b class="amb">${plata(m.limpio)}</b></div>
+    <div class="dos">
+      <div class="caja mini-s"><span class="m">Meta de la semana</span><b>${plata(m.semana)}</b></div>
+      <div class="caja mini-s"><span class="m">Te queda limpio por semana</span><b class="verde">${plata(m.limpio)}</b></div>
     </div>`;
 }
 function hMeta() {
@@ -1163,23 +1256,23 @@ function vDeudas() {
   const mes = D.deudas.reduce((t, x) => t + cuotasHasta(x, en30).length * x.cuota, 0);
   abiertas.sort((a, b) => (a.e.vence || '9999').localeCompare(b.e.vence || '9999'));
   const tarjeta = ({x, e}) => {
-    const sub = e.libre ? (e.abonado ? `Sin cuotas · ya abonaste ${plata(e.abonado)}` : 'Sin cuotas, pagas cuando puedes') : `Cuota ${e.prox} de ${x.total} · ${textoVence(e.vence)}`;
+    const sub = e.libre ? (e.abonado ? `Cuando pueda · ya abonaste ${plata(e.abonado)}` : 'Sin cuotas, pagas cuando puedes') : `${cap(textoVence(e.vence))} · cuota ${e.prox} de ${x.total}`;
     const urgente = !e.libre && diasHasta(e.vence) <= 1;
-    return `<div class="caja deuda-c">
-      <button class="deuda-top" data-a="deuda-editar" data-v="${x.id}"><div class="r"><b>${esc(x.n)}</b>${e.libre ? '' : `<b>${plata(x.cuota)}</b>`}</div><span class="m ${urgente ? 'rojo' : ''}">${sub}</span></button>
-      <div class="barra"><i style="width:${Math.round(e.p * 100)}%"></i></div>
+    const prog = e.libre || x.total > 24 ? `<div class="barra"><i style="width:${Math.round(e.p * 100)}%"></i></div>` : `<div class="cuotas-s">${Array.from({length: x.total}, (_, k) => `<i class="${k < e.hechas ? 'on' : ''}"></i>`).join('')}</div>`;
+    return `<div class="caja deuda-c ${urgente ? 'urge' : ''}">
+      <button class="deuda-top" data-a="deuda-editar" data-v="${x.id}">${tile(/celu|tel|phone/i.test(x.n) ? 'tel' : /tarjeta/i.test(x.n) ? 'deuda' : e.libre ? 'persona' : 'deuda', urgente ? '#f0483c' : '#ffb020')}<span class="txt"><span class="r"><b>${esc(x.n)}</b>${e.libre ? '' : `<b>${plata(x.cuota)}</b>`}</span><span class="m ${urgente ? 'rojo' : ''}">${sub}</span></span></button>
+      ${prog}
       <div class="r"><span class="m">${e.libre ? 'Le debes ' + plata(e.debe) : 'Te quedan ' + plata(e.debe)}</span><button class="mini-b si" data-a="deuda-pagar" data-v="${x.id}">${e.libre ? 'Abonar' : 'Pagar'}</button></div>
     </div>`;
   };
   return `
     <div class="tit"><h1>Deudas</h1><button class="pill" data-a="deuda-nueva">+ Agregar</button></div>
-    ${D.deudas.length ? `<div class="caja r deuda-tot"><div><span class="m">Debes en total</span><b>${plata(total)}</b></div><div style="text-align:right"><span class="m">En 30 días pagas</span><b class="amb">${plata(mes)}</b></div></div>` : ''}
-    ${abiertas.length ? `<h3>PRÓXIMAS CUOTAS</h3>${abiertas.map(tarjeta).join('')}` : `<div class="caja vacio">${D.deudas.length ? '¡No debes nada! Todas tus deudas están pagadas.' : 'Anota tus deudas y cuotas, y te aviso antes de que venzan.<br>Toca <b class="amb">+ Agregar</b> para empezar.'}</div>`}
-    ${D.deudas.length ? `<div class="resumen"><span>Pagar lo descuenta de tu dinero, como un gasto. ${pushEstado() === 'activo' ? 'Te aviso' : 'Si activas los avisos, te aviso'} 3 días y 1 día antes de cada cuota.</span></div>` : ''}
-    ${listas.length ? `<h3>TERMINADAS</h3><div class="caja lista">${listas.map(({x}) => `<button class="fila" data-a="deuda-editar" data-v="${x.id}"><span class="txt"><span><b>${esc(x.n)}</b></span><span class="m">Pagada completa</span></span><span class="num amb">✓</span></button>`).join('')}</div>` : ''}
+    ${D.deudas.length ? `<div class="caja alta deuda-tot"><span class="m">Debes en total</span><b>${plata(total)}</b><div class="r inset">${svg('cal')}<span class="m" style="flex:1">En los próximos 30 días pagas</span><b class="amb">${plata(mes)}</b></div></div>` : ''}
+    ${abiertas.length ? `<h2 class="sec">Próximas cuotas</h2>${abiertas.map(tarjeta).join('')}` : `<div class="caja vacio">${D.deudas.length ? '¡No debes nada! Todas tus deudas están pagadas.' : 'Anota tus deudas y cuotas, y te aviso antes de que venzan.<br>Toca <b class="amb">+ Agregar</b> para empezar.'}</div>`}
+    ${D.deudas.length ? `<p class="m nota-ic">${svg('campana')}<span>Pagar lo descuenta de tu dinero, como un gasto. ${pushEstado() === 'activo' ? 'Te aviso' : 'Si activas los avisos, te aviso'} 3 días y 1 día antes de cada cuota, y el mismo día.</span></p>` : ''}
+    ${listas.length ? `<h2 class="sec">Terminadas</h2><div class="caja lista">${listas.map(({x}) => `<button class="fila" data-a="deuda-editar" data-v="${x.id}">${tile('check', '#969aa0')}<span class="txt"><span><b>${esc(x.n)}</b></span><span class="m">Pagada completa</span></span><span class="num amb">✓</span></button>`).join('')}</div>` : ''}
     ${pushEstado() === 'activo' || !D.deudas.length ? '' : cajaAvisos()}`;
 }
-
 function abrirDeuda(x) {
   if (!x) return abrir({tipo: 'deuda', id: null, n: '', modo: 'cuotas', cuota: '', total: '', pagadas: '', dia: '', diaS: aFecha(hoy()).getDay(), rep: 'mes', monto: ''});
   const e = estadoDeuda(x);
@@ -1198,8 +1291,8 @@ function hDeuda() {
     <div><label class="l" for="dn">¿Qué es o a quién le debes?</label><div class="campo"><input id="dn" data-c="n" value="${esc(H.n)}" maxlength="30" placeholder="Ej: Celular en cuotas"></div>${errorDe('n')}</div>
     <div><span class="l">¿Cómo la pagas?</span><div class="seg"><button class="${cuotas ? 'sel' : ''}" data-a="d-modo" data-v="cuotas">En cuotas</button><button class="${cuotas ? '' : 'sel'}" data-a="d-modo" data-v="libre">Cuando pueda</button></div></div>
     ${cuotas ? `
-    <div class="dos"><div><label class="l" for="dc">Cada cuota</label>${campoPlata('cuota', H.cuota, 'dc', '', 'amb')}${errorDe('cuota')}</div>
-    <div><label class="l" for="dt">¿Cuántas cuotas?</label>${campoNum('total', H.total, 'dt')}${errorDe('total')}</div></div>
+    <div><label class="l" for="dc">Cada cuota</label>${campoPlata('cuota', H.cuota, 'dc', '', 'grande amb')}${errorDe('cuota')}</div>
+    <div><label class="l" for="dt">¿Cuántas cuotas?</label>${campoNum('total', H.total, 'dt')}${errorDe('total')}</div>
     <div><span class="l">¿Cada cuánto?</span><div class="chips"><button class="chip ${H.rep === 'mes' ? 'sel' : ''}" data-a="d-rep" data-v="mes">Cada mes</button><button class="chip ${H.rep === 'semana' ? 'sel' : ''}" data-a="d-rep" data-v="semana">Cada semana</button></div></div>
     <div class="dos"><div><label class="l" for="dp">¿Cuántas ya pagaste?</label>${campoNum('pagadas', H.pagadas, 'dp')}</div>
     ${H.rep === 'mes' ? `<div><label class="l" for="dd">Vence el día</label>${campoNum('dia', H.dia, 'dd')}${errorDe('dia')}</div>` : '<div></div>'}</div>
@@ -1288,34 +1381,35 @@ function itemsHoy() {
   const sem = proximoPago();
   if (sem && diasHasta(sem) <= 1) {
     const p = pagosDe(sem), pend = A().fijos.filter(x => !p[x.id]);
-    r.push({g: 0, cl: 'ro', a: 'ir-auto', v: 'fijos', tit: pend.length === 1 ? `Pagar ${pend[0].n.toLowerCase()}` : 'Pagar tus pagos fijos', sub: `${plata(faltaDe(sem))} · ${vence(diasHasta(sem))}`});
+    r.push({g: 0, cl: 'ro', ic: 'auto', a: 'ir-auto', v: 'fijos', tit: pend.length === 1 ? `Pagar ${pend[0].n.toLowerCase()}` : 'Pagar tus pagos fijos', sub: `${plata(faltaDe(sem))} · ${vence(diasHasta(sem))}`});
   }
   // cuotas de deudas
   D.deudas.forEach(x => {
     const c = cuotasHasta(x, man); if (!c.length) return;
-    r.push({g: 0, cl: 'ro', a: 'deuda-pagar', v: x.id, tit: x.n, sub: `${c.length > 1 ? c.length + ' cuotas, ' : ''}${plata(x.cuota * c.length)} · ${textoVence(c[0].f)}`});
+    r.push({g: 0, cl: 'ro', ic: 'deuda', a: 'deuda-pagar', v: x.id, tit: x.n, sub: `${c.length > 1 ? c.length + ' cuotas, ' : ''}${plata(x.cuota * c.length)} · ${textoVence(c[0].f)}`});
   });
   // vencimientos del auto y mantenimiento
-  vencOrden().forEach(v => { const n = diasHasta(v.f); if (n <= 7) r.push({g: 1, cl: n <= 1 ? 'ro' : 'am', marca: '!', a: 'ir-auto', v: 'mant', tit: `${v.n} ${n < 0 ? 'venció el ' + fechaCorta(v.f) : n === 0 ? 'vence hoy' : n === 1 ? 'vence mañana' : 'vence el ' + fechaCorta(v.f)}`, sub: 'Auto'}); });
-  A().mant.forEach(x => { const e = estadoKm(x); if (e && (e.pasado || e.falta <= 500)) r.push({g: 1, cl: e.pasado ? 'ro' : 'am', marca: '!', a: 'ir-auto', v: 'mant', tit: x.n, sub: textoKm(e)}); });
+  vencOrden().forEach(v => { const n = diasHasta(v.f); if (n <= 7) r.push({g: 1, cl: n <= 1 ? 'ro' : 'am', ic: 'cal', marca: '!', a: 'ir-auto', v: 'mant', tit: `${v.n} ${n < 0 ? 'venció el ' + fechaCorta(v.f) : n === 0 ? 'vence hoy' : n === 1 ? 'vence mañana' : 'vence el ' + fechaCorta(v.f)}`, sub: 'Auto'}); });
+  A().mant.forEach(x => { const e = estadoKm(x); if (e && (e.pasado || e.falta <= 500)) r.push({g: 1, cl: e.pasado ? 'ro' : 'am', ic: 'taller', marca: '!', a: 'ir-auto', v: 'mant', tit: x.n, sub: textoKm(e)}); });
   // viajes agendados
-  delDia(f).forEach(({a, hecho}) => r.push({g: 2, h: a.h, cl: 'am', hecho, a: hecho ? 'tab' : 'ag-hecho', v: hecho ? 'agenda' : a.id, f, tit: a.cliente ? `Viaje con ${a.cliente}` : 'Viaje agendado', sub: ruta(a) || (a.precio ? plata(a.precio) : 'Agenda'), abrir: 'agenda'}));
+  delDia(f).forEach(({a, hecho}) => r.push({g: 2, h: a.h, cl: 'am', ic: 'ruta', hecho, a: hecho ? 'tab' : 'ag-hecho', v: hecho ? 'agenda' : a.id, f, tit: a.cliente ? `Viaje con ${a.cliente}` : 'Viaje agendado', sub: ruta(a) || (a.precio ? plata(a.precio) : 'Agenda'), abrir: 'agenda'}));
   // tareas de hoy y las que quedaron pendientes
   D.tareas.forEach(t => {
     const ver = t.hecho ? (t.f === f || t.hechoF === f) : t.f <= f;
     if (!ver) return;
-    r.push({g: t.h ? 2 : 3, h: t.h, cl: t.f < f && !t.hecho ? 'ro' : 'am', hecho: t.hecho, a: 'tarea-tildar', v: t.id, tid: t.id, tit: t.t, sub: t.f < f && !t.hecho ? `Quedó del ${fechaCorta(t.f)}` : 'Tarea'});
+    r.push({g: t.h ? 2 : 3, h: t.h, ic: 'check', cl: t.f < f && !t.hecho ? 'ro' : 'am', hecho: t.hecho, a: 'tarea-tildar', v: t.id, tid: t.id, tit: t.t, sub: t.f < f && !t.hecho ? `Quedó del ${fechaCorta(t.f)}` : 'Tarea'});
   });
   return r.sort((x, y) => (x.hecho ? 1 : 0) - (y.hecho ? 1 : 0) || x.g - y.g || (x.h || '99').localeCompare(y.h || '99'));
 }
 function panelHoy() {
   const l = itemsHoy();
   const fila = i => {
-    const marca = i.marca ? `<span class="hoy-m ${i.cl}">!</span>` : `<button class="hoy-c ${i.cl} ${i.hecho ? 'si' : ''}" data-a="${i.a}" data-v="${i.v}" ${i.f ? `data-f="${i.f}"` : ''} aria-label="${i.hecho ? 'Hecho' : 'Marcar'}"></button>`;
+    const color = i.hecho ? '#969aa0' : i.cl === 'ro' ? '#f0483c' : i.ic === 'ruta' ? '#4682c8' : '#ffb020';
+    const marca = i.marca ? '' : `<button class="hoy-c ${i.cl} ${i.hecho ? 'si' : ''}" data-a="${i.a}" data-v="${i.v}" ${i.f ? `data-f="${i.f}"` : ''} aria-label="${i.hecho ? 'Hecho' : 'Marcar como hecho'}"></button>`;
     const abre = i.tid ? `data-a="tarea-editar" data-v="${i.tid}"` : i.abrir ? `data-a="tab" data-v="${i.abrir}"` : `data-a="${i.a}" data-v="${i.v}"`;
-    return `<div class="hoy-f ${i.hecho ? 'hecho' : ''}">${marca}<button class="txt" ${abre}><span>${i.h ? `<b class="amb">${esc(i.h)}</b> ` : ''}<b>${esc(i.tit)}</b></span><span class="m">${esc(i.sub)}</span></button></div>`;
+    return `<div class="hoy-f ${i.hecho ? 'hecho' : ''}">${tile(i.ic || 'check', color)}<button class="txt" ${abre}><span>${i.h ? `<b class="amb">${esc(i.h)}</b> ` : ''}<b>${esc(i.tit)}</b></span><span class="m">${esc(i.sub)}</span></button>${marca}</div>`;
   };
-  return `<div class="tit"><h3>HOY</h3><button class="pill" data-a="tarea-nueva">+ Tarea</button></div>
+  return `<div class="tit"><h2 class="sec">Hoy</h2><button class="link" data-a="tarea-nueva">+ Tarea</button></div>
     ${l.length ? `<div class="caja lista hoy">${l.map(fila).join('')}</div>` : '<div class="caja vacio">Nada pendiente para hoy.<br>Toca <b class="amb">+ Tarea</b> para anotar algo.</div>'}`;
 }
 function hDeben() {
@@ -1373,6 +1467,9 @@ function arreglarExtras(d) {
   if (!Array.isArray(d.jornadas)) d.jornadas = [];
   if (!Array.isArray(d.clientes)) d.clientes = [];
   if (d.letra !== 'grande') d.letra = 'normal';
+  if (!d.tarifa || typeof d.tarifa !== 'object') d.tarifa = {base: 0, km: 0, min: 0};
+  ['base', 'km', 'min'].forEach(k => { d.tarifa[k] = Number(d.tarifa[k]) || 0; });
+  if (!d.nube || typeof d.nube !== 'object' || !/^[A-Z2-9]{12}$/.test(d.nube.codigo || '')) d.nube = null;
   return d;
 }
 const jornadaActiva = () => D.jornadas.find(j => !j.fin) || null;
@@ -1405,25 +1502,41 @@ function terminarJornada() {
   j.fin = new Date().toISOString(); guardar(); pintar(); pedirSincro();
   abrir({tipo: 'cierre', f: fechaDeIso(j.ini)});
 }
-function hCierre() {
-  const f = H.f, gan = ganadoEl(f), m = metaHoy(), min = minutosEl(f), ph = porHora(f);
+function datosDia(f) {
+  const gan = ganadoEl(f), min = minutosEl(f), ph = porHora(f);
   let gas = 0; D.movs.forEach(x => { if (x.t === 'gasto' && x.f === f && x.cat !== 'fijo' && x.cat !== 'deuda') gas += x.monto; });
-  const limpio = gan.g - gas, d = aFecha(f), meta = trabajaEl(f) && m.diaria;
-  const fila = (a, b, c) => `<div class="fila"><span class="txt"><span class="gris">${a}</span></span><span class="num ${c || ''}">${b}</span></div>`;
+  return {gan: gan.g, n: gan.n, gas, limpio: gan.g - gas, min, ph};
+}
+function datosSemana(lunes) {
+  const r = {gan: 0, n: 0, gas: 0, min: 0};
+  for (let i = 0; i < 7; i++) { const f = sumDias(lunes, i); if (f > hoy()) break; const x = datosDia(f); r.gan += x.gan; r.n += x.n; r.gas += x.gas; r.min += x.min; }
+  r.limpio = r.gan - r.gas; r.ph = r.min >= 1 ? Math.round(r.gan / (r.min / 60)) : 0; return r;
+}
+function textoWhats(tit, r) {
+  const l = [`${tit} 🚗`, `Gané ${plata(r.gan)}`, `Gasté ${plata(r.gas)}`, `Me quedó limpio ${plata(r.limpio)}`];
+  if (r.n) l.push(`${r.n} ${r.n === 1 ? 'viaje' : 'viajes'}${r.min ? ` en ${textoHoras(r.min)}` : ''}${r.ph ? ` (${plata(r.ph)} por hora)` : ''}`);
+  return l.join('\n');
+}
+const linkWhats = t => 'https://wa.me/?text=' + encodeURIComponent(t);
+function hCierre() {
+  const f = H.f, r = datosDia(f), m = metaHoy(), d = aFecha(f), meta = trabajaEl(f) && m.diaria;
+  const caja = (k, c, a, b, cl) => `<div class="caja stat">${tile(k, c)}<span class="m">${a}</span><b class="${cl || ''}">${b}</b></div>`;
+  const txt = textoWhats(`Mi día, ${DIAS[d.getDay()]} ${d.getDate()}`, r);
   return `${cab('Así te fue hoy')}
     <span class="m" style="margin-top:-10px">${cap(DIAS[d.getDay()])} ${d.getDate()} de ${MESES[d.getMonth()]}</span>
-    <div class="resumen"><span class="m">Te quedó limpio</span><span class="enorme ${limpio < 0 ? 'rojo' : 'amb'}">${plata(limpio)}</span></div>
-    <div class="caja lista">${fila('Ganaste', plata(gan.g))}${fila('Gastaste', gas ? conSigno(-gas) : '$0', gas ? 'rojo' : '')}${fila('Viajes', gan.n)}${fila('Horas', min ? textoHoras(min) : '—')}${fila('Por hora', ph ? plata(ph) : '—', 'amb')}</div>
-    ${meta ? (gan.g >= m.diaria ? `<div class="caja r"><span class="hoy-c si" style="background:var(--amb);border-color:var(--amb)"></span><b style="flex:1">Llegaste a tu meta de ${plata(m.diaria)}</b></div>` : `<div class="caja"><span class="m">Te faltaron ${plata(m.diaria - gan.g)} para tu meta de ${plata(m.diaria)}.</span></div>`) : ''}
+    <div class="cierre-h ${r.limpio < 0 ? 'neg' : ''}">${meta && r.gan >= m.diaria ? `<span class="ok-g">${svg('check')}</span>` : ''}<span class="enorme ${r.limpio < 0 ? 'rojo' : ''}">${plata(r.limpio)}</span><span class="m">te quedó limpio</span>
+      ${meta ? (r.gan >= m.diaria ? `<span class="chip-ok">Llegaste a tu meta de ${plata(m.diaria)}</span>` : `<span class="m">Te faltaron ${plata(m.diaria - r.gan)} para tu meta de ${plata(m.diaria)}.</span>`) : ''}</div>
+    <div class="dos">${caja('mas', '#ffb020', 'Ganaste', plata(r.gan))}${caja('menos', '#f0483c', 'Gastaste', r.gas ? conSigno(-r.gas) : '$0', r.gas ? 'rojo' : '')}${caja('ruta', '#4682c8', 'Viajes', r.n)}${caja('reloj', '#969aa0', 'Horas', r.min ? textoHoras(r.min) : '—')}</div>
+    <div class="caja r"><span class="m" style="font-size:14px">Por hora</span><b class="amb" style="font-size:18px">${r.ph ? plata(r.ph) : '—'}</b></div>
     <p class="m">Los pagos fijos y las cuotas no se cuentan aquí, porque ya están en tu meta.</p>
-    <button class="btn" data-a="cerrar">Listo</button>`;
+    <a class="btn whats" href="${esc(linkWhats(txt))}" target="_blank" rel="noopener">${svg('chat')}Enviar por WhatsApp</a>
+    <button class="btn sec" data-a="cerrar">Listo</button>`;
 }
-
 /* ---------- clientes frecuentes ---------- */
 function recordarCliente(a) {
   const n = (a.cliente || '').trim(); if (!n) return;
   const k = n.toLowerCase(), i = D.clientes.findIndex(c => c.n.toLowerCase() === k);
-  const c = {n, tel: a.tel, desde: a.desde, hasta: a.hasta, precio: a.precio || 0};
+  const c = {n, tel: a.tel, desde: a.desde, hasta: a.hasta, km: a.km || 0, precio: a.precio || 0};
   if (i >= 0) D.clientes.splice(i, 1);
   D.clientes.unshift(c);
   if (D.clientes.length > 20) D.clientes.length = 20;
@@ -1515,7 +1628,7 @@ async function desactivarAvisos() {
 }
 const huellaDe = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + t.length; };
 let tSincro = null;
-function pedirSincro() { clearTimeout(tSincro); tSincro = setTimeout(() => sincronizar(false), 700); }
+function pedirSincro() { clearTimeout(tSincro); tSincro = setTimeout(() => sincronizar(false), 700); pedirNube(); }
 async function sincronizar(forzar, modo) {
   if (pushEstado() !== 'activo') return;
   try {
@@ -1530,6 +1643,84 @@ async function sincronizar(forzar, modo) {
   } catch (e) {
     const antes = D.sincro && D.sincro.error;
     D.sincro = {error: true, t: Date.now()}; guardar(); if (!antes && ui.tab === 'agenda' && $('#hoja').hidden) pintar();
+  }
+}
+
+/* ---------- copia en la nube: cifrada en el celular con el código, la nube solo guarda datos cerrados ---------- */
+const NUBE_SAL = 'uber-wallet-copia-v1', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function nuevoCodigo() { const b = new Uint8Array(12); crypto.getRandomValues(b); return [...b].map(x => ABC[x % 32]).join(''); }
+const codigoBonito = c => (c || '').match(/.{1,4}/g).join(' · ');
+const limpiarCodigo = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function cuandoFue(iso) {
+  const d = new Date(iso), f = aTexto(d), h = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return f === hoy() ? `hoy, ${h}` : f === sumDias(hoy(), -1) ? `ayer, ${h}` : `el ${d.getDate()} de ${MES3[d.getMonth()]}, ${h}`;
+}
+async function claveDe(codigo) {
+  const e = new TextEncoder(), base = await crypto.subtle.importKey('raw', e.encode(codigo), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt: e.encode(NUBE_SAL), iterations: 200000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+}
+async function idDe(codigo) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('uw-id:' + codigo)); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+const aB64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const deB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function cifrar(codigo, obj) {
+  const k = await claveDe(codigo), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, new TextEncoder().encode(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return aB64(out);
+}
+async function descifrar(codigo, b64) {
+  const k = await claveDe(codigo), u = deB64(b64);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: u.slice(0, 12)}, k, u.slice(12))));
+}
+function copiaDatos() { const c = JSON.parse(JSON.stringify(D)); c.dispositivo = ''; c.push = false; c.sincro = null; c.nube = null; c.copiaF = new Date().toISOString(); return c; }
+let tNube = null, subiendo = false;
+function pedirNube() { if (!D.nube || !D.nube.auto) return; clearTimeout(tNube); tNube = setTimeout(() => subirNube(false), 5000); }
+async function subirNube(aMano) {
+  if (!D.nube || subiendo) return; subiendo = true;
+  try {
+    const datos = await cifrar(D.nube.codigo, copiaDatos()), id = await idDe(D.nube.codigo);
+    await llamar({modo: 'copia-guardar', id, datos});
+    D.nube.ult = new Date().toISOString(); D.nube.error = false; guardar();
+    if (aMano) aviso('Copia guardada en la nube');
+  } catch (e) { if (D.nube) { D.nube.error = true; guardar(); } if (aMano) aviso('No se pudo guardar la copia. Revisa tu conexión.'); }
+  finally { subiendo = false; if ($('#hoja').hidden && ui.tab === 'ajustes') pintar(); else if (H && H.tipo === 'nube') pintarHoja(); }
+}
+function activarNube() {
+  if (!(window.crypto && crypto.subtle)) return aviso('Este celular no permite la copia en la nube');
+  D.nube = {codigo: nuevoCodigo(), auto: true, ult: '', error: false}; guardar();
+  abrir({tipo: 'nube', nueva: true}); subirNube(false);
+}
+function hNube() {
+  const n = D.nube; if (!n) return `${cab('Copia en la nube')}<p class="m">La copia en la nube está apagada.</p>`;
+  return `${cab('Copia en la nube')}
+    ${H.nueva ? '<p>Listo, tus datos se guardan solos en la nube cada vez que anotas algo.</p>' : ''}
+    <div class="caja codigo-c"><span class="m">Tu código para recuperarla</span><b class="codigo-g">${codigoBonito(n.codigo)}</b><button class="mini-b" data-a="nube-copiar">${svg('copiar')}Copiar código</button></div>
+    <div class="resumen"><span>Si cambias o pierdes el celular, abre la app en el nuevo y escribe este código.</span><b>Guárdalo bien: es la llave de tus datos. Sin él no se pueden recuperar.</b></div>
+    <div class="caja r"><span class="m" style="font-size:14px">Última copia</span><b>${n.error ? '<span class="rojo">No se pudo guardar</span>' : n.ult ? cuandoFue(n.ult) : subiendo ? 'Guardando…' : 'Todavía ninguna'}</b></div>
+    <button class="btn" data-a="nube-ahora">Guardar ahora</button>
+    <p class="m">Tus datos viajan cerrados con tu código. Nadie puede leerlos sin él.</p>
+    <button class="btn borrar" data-a="nube-apagar">Apagar la copia en la nube</button>`;
+}
+function hRecuperar() {
+  return `${cab('Recuperar con tu código')}
+    <span class="m" style="margin-top:-8px">Escribe el código de 12 letras y números que guardaste.</span>
+    <div><label class="l" for="rc">Tu código</label><div class="campo"><input id="rc" data-c="codigo" value="${esc(H.codigo)}" maxlength="24" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Ej: K7QF 92XM 4TRA"></div>${errorDe('codigo')}</div>
+    <button class="btn" data-a="nube-buscar" ${H.buscando ? 'disabled' : ''}>${H.buscando ? 'Buscando…' : 'Buscar mi copia'}</button>
+    <p class="m">Lo que hay ahora en este celular se reemplaza por la copia, pero antes te pregunto.</p>`;
+}
+async function buscarCopia() {
+  const c = limpiarCodigo(H.codigo);
+  if (!/^[A-Z2-9]{12}$/.test(c)) return fallo('codigo', 'El código tiene 12 letras y números. Revísalo.');
+  H.buscando = true; pintarHoja();
+  try {
+    const r = await llamar({modo: 'copia-leer', id: await idDe(c)});
+    if (!r || !r.datos) throw new Error('no-hay');
+    const d = await descifrar(c, r.datos);
+    if (!d || !Array.isArray(d.movs) || !d.apps) throw new Error('mala');
+    abrir({tipo: 'subir', datos: normalizarCopia(d), nube: {codigo: c, auto: true, ult: d.copiaF || '', error: false}});
+  } catch (e) {
+    if (!H || H.tipo !== 'recuperar') return;
+    H.buscando = false;
+    fallo('codigo', /404|no-hay|mala|OperationError/.test(String(e && (e.message || e.name))) ? 'No encontré una copia con ese código. Revisa que esté bien escrito.' : 'No se pudo buscar la copia. Revisa tu conexión e intenta de nuevo.');
   }
 }
 
@@ -1554,6 +1745,12 @@ const acciones = {
   'ag-editar': (v, b) => { const a = D.agenda.find(x => x.id === v); if (a) nuevoAgendado(a, b.dataset.f); },
   'ag-hecho': (v, b) => yaLoHice(v, b.dataset.f),
   meta: abrirMeta,
+  campana: () => abrir({tipo: 'proximos'}),
+  tarifa: () => abrirTarifa(null),
+  'nube-activar': activarNube,
+  'nube-ver': () => { if (!D.nube) return; D.nube.auto = !D.nube.auto; guardar(); pintar(); if (D.nube.auto) subirNube(false); },
+  'nube-codigo': () => abrir({tipo: 'nube'}),
+  'nube-recuperar': () => abrir({tipo: 'recuperar', codigo: ''}),
   'jornada-ini': empezarJornada,
   'jornada-fin': terminarJornada,
   letra: () => { D.letra = D.letra === 'grande' ? 'normal' : 'grande'; guardar(); aplicarLetra(); pintar(); },
@@ -1602,7 +1799,7 @@ const enHoja = {
   'h-rep': v => { H.rep = v; pintarHoja(); },
   'h-mant': v => { H.mant = v || null; if (v && !H.km) H.km = A().km || ''; H.err = null; pintarHoja(); },
   cobro: v => nuevoCobro(v),
-  'a-cliente': v => { const c = D.clientes[Number(v)]; if (!c) return; Object.assign(H, {cliente: c.n, tel: c.tel || '', desde: c.desde || '', hasta: c.hasta || '', precio: c.precio || ''}); pintarHoja(); },
+  'a-cliente': v => { const c = D.clientes[Number(v)]; if (!c) return; Object.assign(H, {cliente: c.n, tel: c.tel || '', desde: c.desde || '', hasta: c.hasta || '', km: c.km || '', precio: c.precio || ''}); pintarHoja(); },
   'd-modo': v => { H.modo = v; H.err = null; pintarHoja(); },
   'd-rep': v => { H.rep = v; H.err = null; pintarHoja(); },
   'd-dias': v => { H.diaS = Number(v); pintarHoja(); },
@@ -1624,7 +1821,14 @@ const enHoja = {
   'ag-km': () => abrirMant(null),
   'ag-fecha': () => abrirVenc(null),
   'a-borrar': () => borrarAgendado(false),
-  'a-saltar': () => borrarAgendado(true)
+  'a-saltar': () => borrarAgendado(true),
+  tarifa: () => abrirTarifa(H),
+  'usar-precio': v => { H.precio = Number(v); pintarHoja(); aviso('Precio puesto: ' + plata(Number(v))); },
+  activar: () => { cerrar(); activarAvisos(); },
+  'nube-copiar': () => { const c = D.nube && codigoBonito(D.nube.codigo).replace(/ · /g, ' '); try { navigator.clipboard.writeText(c).then(() => aviso('Código copiado'), () => aviso('Anótalo: ' + c)); } catch (e) { aviso('Anótalo: ' + c); } },
+  'nube-ahora': () => subirNube(true),
+  'nube-buscar': () => buscarCopia(),
+  'nube-apagar': () => { D.nube = null; guardar(); cerrar(); pintar(); aviso('Copia en la nube apagada'); }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
@@ -1652,6 +1856,9 @@ document.addEventListener('input', e => {
   if (H.err === c) { H.err = null; const er = i.closest('div').parentNode.querySelector('.err'); if (er) er.remove(); }
   if (H.tipo === 'viaje') { $('#resumen').innerHTML = resumenViaje(); }
   if (H.tipo === 'agendar' && $('#previa')) $('#previa').innerHTML = previaAviso();
+  if (H.tipo === 'agendar' && c === 'km' && $('#cotiza')) $('#cotiza').innerHTML = cotizacion();
+  if (H.tipo === 'agendar' && (c === 'desde' || c === 'hasta')) { const b = $('#hoja .btn-waze'), w = H.hasta || H.desde; if (b) { if (w) b.setAttribute('href', waze(w)); else b.removeAttribute('href'); b.classList.toggle('off', !w); } }
+  if (H.tipo === 'tarifa' && $('#previa')) { const ej = numero(H.base) + 10 * numero(H.km); $('#previa').innerHTML = ej ? `<div class="r"><span>Un viaje de 10 km</span><b class="amb">${plata(Math.max(numero(H.min), redondear(ej)))}</b></div>` : '<span class="m">Escribe la base y el precio por km.</span>'; }
   if (H.tipo === 'mant' && $('#previa')) $('#previa').innerHTML = previaMant();
   if (H.tipo === 'deuda' && $('#previa')) $('#previa').innerHTML = previaDeuda();
   if (H.tipo === 'tarea' && c === 'h' && !!val !== !!H.hPrev) { H.hPrev = val; pintarHoja(); }

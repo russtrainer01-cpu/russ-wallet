@@ -1,5 +1,5 @@
 // sube este número en cada mejora para que aparezca el aviso de nueva versión
-const C = 'uberwallet-6';
+const C = 'uberwallet-7';
 const F = ['./', 'index.html', 'estilo.css', 'app.js', 'manifest.webmanifest', 'img/icono-180.png', 'img/icono-192.png', 'img/icono-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F.map(u => new Request(u, {cache: 'reload'}))))));
 self.addEventListener('message', e => { if (e.data === 'actualizar') self.skipWaiting(); });
