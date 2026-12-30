@@ -355,7 +355,6 @@ function vInicio() {
   const gasto = ui.tipo === 'gasto', total = gasto ? sal + aho : ent;
   const alertas = cats.filter(([id, v]) => limiteDe(cat(id), v).uso >= 80).length;
   const extras = [aho ? `Ahorro ${vista(aho)}` : '', tr ? `Pasaste ${tr > 0 ? '+' : ''}${vista(tr)}` : '', caja ? `De otros ${caja > 0 ? '+' : ''}${vista(caja)}` : ''].filter(Boolean);
-  const nPend = pendientesInicio().length;
   const ultimos = ordenados(delMes(ui.mes, ui.mon, true)).slice(0, 3);
   return `<div class="cabeza">${barraMes()}<span class="titd">${burbuja()}${ayuda('gastos')}</span></div>
   ${bloqueado ? '<div class="g caja alerta">No se pueden leer o guardar tus datos. No anotes nada todavía y restaura una copia desde Ajustes.</div>' : ''}
@@ -363,7 +362,7 @@ function vInicio() {
     <div class="barrita"><i style="width:${p}%"></i></div>
     <div class="monl">${D.monederos.map((w, i) => `<button class="mon${ui.mon === w.id ? ' sel' : ''}" style="--c:${COLMON[i % COLMON.length]}" data-a="filtro" data-v="${esc(w.id)}"><span class="ic"><img src="${imagen(w)}" alt=""></span><span class="tx"><span>${esc(w.nombre)}</span><b>${enMoneda(saldo(w.id), w.id)}</b></span></button>`).join('')}</div>
     ${extras.length ? `<div class="m extras">${extras.join(' · ')}</div>` : ''}</section>
-  ${nPend ? `<button class="pend" data-a="pendientes">${ico('pin', 15)}<span>Pendientes</span><b>${nPend}</b>${ico('der', 15)}</button>` : ''}
+  ${ui.mes === mesDe(hoy()) ? tarjetaAhora() : ''}
   <div class="torta" data-a="resumen" role="button" aria-label="Ver detalle por categoría">${torta(cats, pct)}
     <button class="centro" data-a="tipo" data-v="${gasto ? 'ingreso' : 'gasto'}" aria-label="Cambiar entre gastos e ingresos"><span class="m">${gasto ? (aho ? 'Salió' : 'Gastaste') : 'Entró'}</span><b>${vista(total)}</b><span class="m otro">${gasto ? 'Entró ' + vista(ent) : 'Gastaste ' + vista(sal + aho)}</span></button></div>
   ${alertas ? '<button class="limites" data-a="resumen">Revisa tus límites</button>' : ''}
@@ -381,8 +380,72 @@ function pendientesInicio() {
   if (D.auto) l.push({e: 'auto', t: 'Auto', s: D.auto.persona ? 'Guardado para pagar' + (autoSemana() ? '' : ' · sin transferencia esta semana') : 'Toca para empezar', n: D.auto.persona ? plata(autoSaldo()) : '', k: 'auto', v: ''});
   return l;
 }
-function verPendientes() {
-  abrir('Pendientes', `<div class="g caja col">${pendientesInicio().map(x => `<button class="fila" data-a="ir" data-k="${x.k}" data-v="${esc(x.v)}"><span class="emo" style="${tinte('#e02d3c')}">${ico(x.e, 19)}</span><span class="txt"><span><b>${esc(x.t)}</b></span><span class="m">${esc(x.s)}</span></span><b class="num">${x.n}</b>${flecha()}</button>`).join('') || '<div class="m">No tienes nada pendiente</div>'}</div>`, {ir: b => { cerrar(); globales[b.dataset.k](b.dataset.v); }});
+
+/* ---------- Mi día: lo que toca hoy, en tarjetas por momento ---------- */
+const HORA_CIERRE = '21:00';
+const momento = hhmm => { const h = parseInt(hhmm, 10); return h < 12 ? ['☀️', 'MAÑANA'] : h < 19 ? ['🌤️', 'TARDE'] : ['🌙', 'NOCHE']; };
+const sinTilde = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const OBJETOS = [[/\b(luz|electricidad|edenor|edesur|epec)\b/, '💡'], [/\b(gas|garrafa)\b/, '🔥'], [/\bagua\b/, '💧'], [/\b(internet|wifi|fibra|cable)\b/, '🌐'], [/\b(celular|telefono|claro|movistar|personal)\b/, '📱'],
+  [/\b(alquiler|renta|casa|depto|departamento)\b/, '🏠'], [/\bexpensas\b/, '🏢'], [/\bseguro\b/, '🛡️'], [/\b(gimnasio|gym)\b/, '🏋️‍♀️'], [/\b(auto|patente|nafta|cochera)\b/, '🚗'], [/\b(limpieza)\b/, '🧹'],
+  [/\b(prepaga|obra social|salud|osde)\b/, '🩺'], [/\b(colegio|escuela|jardin|curso|clases?)\b/, '🎒'], [/\b(netflix|disney|hbo|max)\b/, '🎬'], [/\bspotify\b/, '🎵'], [/\b(monotributo|impuestos?|afip|arca|abl)\b/, '🧾']];
+const objeto = (nombre, si) => (OBJETOS.find(([r]) => r.test(sinTilde(nombre))) || [0, si])[1];
+const fechaFijo = (f, m) => `${m}-${pad(Math.min(f.dia, +finDeMes(m).slice(8)))}`;
+
+/* cada grupo es una tarjeta; cada cosa dice qué abre su círculo (a|v) y si ya está hecha */
+function gruposDia() {
+  const h = hoy(), m = mesDe(h), grupos = [], vto = f => f < h ? `Venció el ${fechaCorta(f)}` : '';
+  const poner = (e, n, hora, items) => { if (items.length) grupos.push({e, n, hora, items}); };
+  const hora = (D.avisos || AVISOS_INI).hora, [me, mn] = momento(hora);
+  poner(me, mn, hora, D.fijos.map(f => {
+    const p = pagoDe(f, m), fecha = fechaFijo(f, m);
+    if (p ? p.fecha !== h : fecha > h) return null;
+    return {ob: objeto(f.nombre, '📌'), t: f.nombre + (p || fecha < h ? '' : ' vence hoy'), s: plata(p ? p.monto : f.monto), chip: p ? 'Pagado' : vto(fecha) || 'Pago fijo', col: p ? 'v' : fecha < h ? 'r' : 'f', hecho: !!p, fecha, v: `fijo|${f.id}`};
+  }).filter(Boolean).sort((a, b) => a.hecho - b.hecho || a.fecha.localeCompare(b.fecha)));
+  const cuotas = todasCuotas(), tarj = [];
+  D.tarjetas.forEach(t => {
+    [m, moverMes(m, 1)].forEach(mm => {
+      const f = vencDe(t, mm), debe = f && diasHasta(f) <= DIAS_AVISO ? sumaPD(delResumen(mm, pagada).filter(q => q.c.tarjeta === t.id && !pagada(q))) : {p: 0, u: 0};
+      if (hayPD(debe)) tarj.push({ob: '🛍️', t: `${t.nombre} ${f < h ? 'venció' : 'vence'} ${cuando(diasHasta(f))}`, s: textoPD(debe), chip: 'Tarjeta', col: f < h ? 'r' : 'l', fecha: f, v: `tarj|${t.id}|${mm}`});
+    });
+    const hechas = cuotas.filter(q => q.c.tarjeta === t.id && (pagada(q) || {}).fecha === h);
+    if (hechas.length) tarj.push({ob: '🛍️', t: t.nombre, s: textoPD(sumaPD(hechas)), chip: 'Pagado', col: 'v', hecho: true, fecha: '9', v: `vertarj|${hechas[0].mes}`});
+  });
+  poner('💳', 'TARJETAS', '', tarj.sort((a, b) => a.fecha.localeCompare(b.fecha)));
+  poner('🗓️', 'SEMANAL', '', D.semanales.flatMap(w => fechasSem(w, sumarDias(h, 1)).map(f => {
+    const pago = (w.pagos[f] || []).map(movPor).find(Boolean);
+    if (pago && pago.fecha !== h) return null;
+    return {ob: objeto(w.nombre, '🗓️'), t: `${w.nombre}${pago || f < h ? '' : ' es ' + cuando(diasHasta(f))}`, s: plata(w.monto), chip: pago ? 'Pagado' : vto(f) || 'Pago semanal', col: pago ? 'v' : f < h ? 'r' : 'a', hecho: !!pago, v: `sempagar|${w.id}|${f}`};
+  })).filter(Boolean));
+  poner('🤝', 'TE DEBEN', '', porVencer().map(x => ({ob: '💸', t: x.quien, s: `${x.usd ? dolar(x.monto) : plata(x.monto)} · ${x.detalle}`, chip: `${x.fecha < h ? 'Venció' : 'Vence'} ${cuando(diasHasta(x.fecha))}`, col: x.fecha < h ? 'r' : 'v', v: `${x.accion}|${x.v}`})));
+  const n = D.movimientos.filter(x => x.fecha === h && x.tipo === 'gasto').length, ya = D.cierre === h;
+  poner('🌙', 'CIERRE DEL DÍA', HORA_CIERRE, [{ob: '📝', t: ya ? 'Gastos de hoy anotados' : '¿Anotaste los gastos de hoy?', s: n ? `Hoy anotaste ${n}` : ya ? 'Día sin gastos' : 'Toca para anotar', chip: ya ? 'Listo' : '1 minuto', col: ya ? 'v' : 'a', hecho: ya, cierre: true, v: 'cierre', w: 'anotar'}]);
+  return grupos;
+}
+const pendientesDia = () => gruposDia().flatMap(g => g.items.map(x => ({...x, g}))).filter(x => !x.hecho);
+const filaDia = x => `<div class="di"><button class="dt" data-a="diaves" data-v="${esc(x.w || x.v)}"><span class="ob">${x.ob}</span><span class="dx"><span class="tt${x.hecho ? ' dn' : ''}">${esc(x.t)}</span><span class="ds"><span>${esc(x.s)}</span><span class="dc ${x.col}">${esc(x.chip)}</span></span></span></button><button class="dk${x.hecho ? ' ok' : ''}" data-a="diaves" data-v="${esc(x.v)}" aria-label="${x.hecho ? 'Hecho' : 'Marcar'}: ${esc(x.t)}">${x.hecho ? ico('check', 16) : ''}</button></div>`;
+const vidrio = (e, n, hora, dentro, ir = '') => `<section class="vid${ir ? ' ahora' : ''}"><${ir ? 'button data-a="dia" aria-label="Abrir Mi día"' : 'div'} class="vh"><span class="ve">${e}</span><b>${n}</b><span class="vt">${hora}</span></${ir ? 'button' : 'div'}><div class="vi">${dentro}</div></section>`;
+
+// en Inicio va una sola cosa: la que toca ahora. A la noche, primero el cierre del día
+function tarjetaAhora() {
+  const l = pendientesDia(), noche = new Date().getHours() >= 20;
+  const x = (noche && l.find(x => x.cierre)) || l.find(x => !x.cierre);
+  return x ? vidrio(x.g.e, x.g.n, x.g.hora, filaDia(x), 'dia') : `<button class="aldia" data-a="dia">🌸 Hoy estás al día</button>`;
+}
+function vDia() {
+  const g = gruposDia(), todo = g.flatMap(x => x.items), falta = todo.filter(x => !x.hecho).length, mes = pendientesInicio(), h = hoy();
+  const dia = mayus(new Date(h + 'T12:00').toLocaleDateString('es-AR', {weekday: 'long'}));
+  return `<div><button class="volver" data-a="tab" data-v="inicio">${ico('izq', 18)}Inicio</button><h1 class="dh">Mi día${D.nombre ? `, <span>${esc(D.nombre)}</span>` : ''}</h1><div class="dsub">${dia} ${+h.slice(8)} · ${falta ? `te ${falta === 1 ? 'queda' : 'quedan'} ${falta} de ${todo.length}` : 'todo listo 🌸'}</div></div>
+  ${g.map(x => vidrio(x.e, x.n, x.hora, x.items.map(filaDia).join(''))).join('')}
+  ${mes.length ? vidrio('📌', 'ESTE MES', '', mes.map(x => `<button class="di" data-a="${x.k}" data-v="${esc(x.v)}"><span class="oi" style="${tinte('#d81b72')}">${ico(x.e, 18)}</span><span class="dx"><span class="tt">${esc(x.t)}</span><span class="ds"><span>${esc(x.s)}</span></span></span><b class="dn2">${x.n}</b>${flecha()}</button>`).join('')) : ''}`;
+}
+function diaToque(v) {
+  const [a, ...r] = v.split('|'), resto = r.join('|');
+  if (a === 'fijo') { ui.mes = mesDe(hoy()); return pagar(resto); }
+  if (a === 'tarj') { ui.mesT = r[1]; return pagarResumen(r[0]); }
+  if (a === 'vertarj') return globales.vertarjetas(resto);
+  if (a === 'anotar') return anotar('gasto');
+  if (a === 'cierre') { D.cierre = D.cierre === hoy() ? '' : hoy(); guardar(true); pintar(); return D.cierre ? aviso('Día cerrado 🌙') : undefined; }
+  if (globales[a]) globales[a](resto);
 }
 
 function resumen() {
@@ -478,11 +541,11 @@ function vAjustes() {
 }
 
 function pintar() {
-  const v = {inicio: vInicio, auto: vAuto, movs: vMovs, tarjetas: vTarjetas, metas: vMetas, pagos: vPagos, ajustes: vAjustes}[ui.tab];
+  const v = {inicio: vInicio, dia: vDia, auto: vAuto, movs: vMovs, tarjetas: vTarjetas, metas: vMetas, pagos: vPagos, ajustes: vAjustes}[ui.tab];
   const caja = $('#vista'), arriba = caja.dataset.tab === ui.tab ? caja.scrollTop : 0;
-  caja.innerHTML = (PRUEBA ? '<div class="prueba">Copia de prueba con datos de ejemplo · tu app de siempre no cambia</div>' : '') + v(); caja.dataset.tab = ui.tab; caja.scrollTop = arriba;
+  caja.innerHTML = (PRUEBA ? '<div class="prueba">Copia de prueba con datos de ejemplo · tu app de siempre no cambia</div>' : '') + v(); caja.dataset.tab = ui.tab; caja.classList.toggle('midia', ui.tab === 'dia'); caja.scrollTop = arriba;
   $('#acc').innerHTML = (ui.tab === 'inicio' && !guiaVista() && $('#guiaf').hidden ? `<button class="guiab" data-a="guiaempezar" aria-label="Aprende a usar la app"><span>Aprende a usarla</span><i>${ico('brillo', 24)}</i></button>` : '') + (ui.tab === 'inicio' || ui.tab === 'movs' ? `<button class="menos" data-a="nuevo" data-v="gasto" aria-label="Anotar gasto">${ico('menos', 32)}</button>${D.monederos.length > 1 ? `<button class="pasar" data-a="nuevo" data-v="transfer" aria-label="Pasar entre monederos">${ico('pasar', 19)}<span>Pasar</span></button>` : ''}<button class="mas" data-a="nuevo" data-v="ingreso" aria-label="Anotar ingreso">${ico('mas', 32)}</button>` : '');
-  $('#nav').innerHTML = [['inicio', 'casa', 'Inicio'], ['movs', 'lista', 'Historial'], ['tarjetas', 'tarjeta', 'Tarjetas'], ['metas', 'cerdito', 'Metas'], ['pagos', 'calendario', 'Pagos'], ['ajustes', 'ajustes', 'Ajustes']].map(([k, i, n]) => `<button class="${ui.tab === k || (ui.tab === 'auto' && k === 'inicio') ? 'sel' : ''}" data-a="tab" data-v="${k}">${ico(i, 22)}<span>${n}</span></button>`).join('');
+  $('#nav').innerHTML = [['inicio', 'casa', 'Inicio'], ['movs', 'lista', 'Historial'], ['tarjetas', 'tarjeta', 'Tarjetas'], ['metas', 'cerdito', 'Metas'], ['pagos', 'calendario', 'Pagos'], ['ajustes', 'ajustes', 'Ajustes']].map(([k, i, n]) => `<button class="${ui.tab === k || ((ui.tab === 'auto' || ui.tab === 'dia') && k === 'inicio') ? 'sel' : ''}" data-a="tab" data-v="${k}">${ico(i, 22)}<span>${n}</span></button>`).join('');
 }
 
 /* ---------- auto: dinero que se administra, no cuenta en los números propios ---------- */
@@ -575,8 +638,8 @@ function teDeben(hastaSem) {
 const porVencer = () => teDeben(sumarDias(hoy(), DIAS_AVISO)).filter(x => x.fecha && diasHasta(x.fecha) <= DIAS_AVISO).sort((a, b) => a.fecha.localeCompare(b.fecha));
 
 function burbuja() {
-  const l = porVencer(), n = new Set(l.map(x => x.quien)).size;
-  return l.length ? `<button class="burbuja" data-a="porvencer" aria-label="Te deben y está por vencer">${ico('reloj', 22)}<b>${n}</b></button>` : '';
+  const n = pendientesDia().length;
+  return `<button class="burbuja" data-a="dia" aria-label="Mi día${n ? ', ' + n + ' por hacer' : ''}">${ico('reloj', 22)}${n ? `<b>${n}</b>` : ''}</button>`;
 }
 function verPorVencer() {
   const l = porVencer(), grupos = [...new Set(l.map(x => x.origen + '|' + x.fecha))];
@@ -1549,12 +1612,12 @@ function listaAvisos(ahora = Date.now()) {
     const f = vencDe(t, m); if (!f || f < f0) return;
     const debe = sumaPD(delResumen(m, pagada).filter(q => q.c.tarjeta === t.id && !pagada(q)));
     if (!hayPD(debe)) return;
-    poner(`tarj|${t.id}|${m}|3`, sumarDias(f, -3), a.hora, `${t.nombre} vence en 3 días`, `${mayus(diaDe(f))} ${+f.slice(8)} · ${textoPD(debe)} por pagar`);
-    poner(`tarj|${t.id}|${m}|0`, f, a.hora, `Hoy vence ${t.nombre}`, `${textoPD(debe)} por pagar`);
+    poner(`tarj|${t.id}|${m}|3`, sumarDias(f, -3), a.hora, `💳 TARJETA · ${t.nombre} vence en 3 días`, `${mayus(diaDe(f))} ${+f.slice(8)} · ${textoPD(debe)} por pagar`);
+    poner(`tarj|${t.id}|${m}|0`, f, a.hora, `💳 TARJETA · Hoy vence ${t.nombre}`, `${textoPD(debe)} por pagar`);
   }));
   if (a.fijos) D.fijos.forEach(x => meses.forEach(m => {
     if (pagoDe(x, m)) return;
-    poner(`fijo|${x.id}|${m}`, `${m}-${pad(Math.min(x.dia, +finDeMes(m).slice(8)))}`, a.hora, `Hoy vence ${x.nombre}`, `${plata(x.monto)} · toca para marcarlo pagado`);
+    poner(`fijo|${x.id}|${m}`, `${m}-${pad(Math.min(x.dia, +finDeMes(m).slice(8)))}`, a.hora, `${momento(a.hora).join(' ')} · Hoy vence ${x.nombre}`, `${plata(x.monto)} · toca para marcarlo pagado`);
   }));
   if (a.deben) {
     const grupos = {};
@@ -1563,14 +1626,14 @@ function listaAvisos(ahora = Date.now()) {
       const {quien, fecha, origen, detalle} = l[0];
       const total = textoPD({p: suma(l.filter(x => !x.usd)), u: centavos(suma(l.filter(x => x.usd)))});
       const cuerpo = l.length > 1 ? `${l.map(x => x.detalle).join(', ')} · vence mañana` : origen === 'Deuda' ? 'Lo anotaste en Me deben · vence mañana' : `${detalle} · ${origen} vence mañana`;
-      poner(`deben|${k}`, sumarDias(fecha, -1), a.hora, `${quien} te debe ${total}`, cuerpo);
+      poner(`deben|${k}`, sumarDias(fecha, -1), a.hora, `🤝 TE DEBEN · ${quien} te debe ${total}`, cuerpo);
     });
   }
   if (a.semanales) D.semanales.forEach(w => fechasSem(w, fin).forEach(f => {
     if (f <= f0 || semPagado(w, f)) return;
-    poner(`sem|${w.id}|${f}`, sumarDias(f, -1), a.hora, `Mañana: ${w.nombre}`, `${plata(w.monto)}${w.persona ? ` · ${w.persona} pone ${plata(w.parte)}` : ''}`);
+    poner(`sem|${w.id}|${f}`, sumarDias(f, -1), a.hora, `🗓️ SEMANAL · Mañana: ${w.nombre}`, `${plata(w.monto)}${w.persona ? ` · ${w.persona} pone ${plata(w.parte)}` : ''}`);
   }));
-  if (a.gastos) for (let i = 0; i <= 31; i++) { const f = sumarDias(f0, i); poner(`gasto|${f}`, f, '21:00', '¿Anotaste los gastos de hoy?', 'Toca para anotar'); }
+  if (a.gastos) for (let i = 0; i <= 31; i++) { const f = sumarDias(f0, i); poner(`gasto|${f}`, f, '21:00', '🌙 CIERRE DEL DÍA · ¿Anotaste los gastos de hoy?', 'Toca para anotar'); }
   return r.sort((x, y) => x.cuando.localeCompare(y.cuando)).slice(0, 300);
 }
 
@@ -1685,7 +1748,7 @@ const globales = {
   semanal: editarSemanal, sempagar, semcobrar, credito: editarCredito, credaporte, credrecibo, credpagar,
   vercredito: () => { const c = creditoAuto(); ui.tab = 'tarjetas'; ui.vistaT = 'tarjeta'; ui.mesT = mesDe(vencCred(c, cuotaActual(c))); pintar(); $('#vista').scrollTop = 1e5; },
   mios: v => { ui.abiertaT = ui.abiertaT === v ? '' : v; pintar(); },
-  pendientes: verPendientes,
+  dia: () => { ui.tab = 'dia'; cerrar(); pintar(); $('#vista').scrollTop = 0; }, diaves: v => diaToque(v),
   guia: () => guiaIndice(),
   guiaayuda: v => { const i = GUIA.findIndex(g => g.id === v); i < 0 ? guiaIndice() : guiaTema(i); },
   guiaempezar: () => { cerrarFlotante(); guiaTema(0); },

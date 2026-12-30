@@ -93,8 +93,29 @@ main>*{flex-shrink:0}
 .monl .mon .tx b{font-weight:400;font-size:14px;white-space:nowrap}
 .monl .mon.sel{background:var(--c);color:#fff}
 .extras{font-size:12px}
-.pend{display:flex;align-items:center;gap:7px;align-self:flex-start;padding:6px 10px 6px 11px;border-radius:30px;border:1px solid #f7c9ce;background:#fff5f6;color:var(--ro);font-size:13px;font-weight:600}
-.pend b{background:var(--ro);color:#fff;border-radius:10px;min-width:19px;height:19px;font-size:11px;line-height:19px;text-align:center;padding:0 5px}
+/* Mi día: tarjetas transparentes por momento */
+.vid{background:rgba(255,255,255,.5);border:1.5px solid rgba(255,255,255,.95);border-radius:24px;padding:12px 11px 11px;box-shadow:0 8px 22px rgba(120,60,90,.13)}
+.vid.ahora{background:linear-gradient(115deg,#fcdcea,#f1e2f6 55%,#dff1e8);margin:4px 0 6px}
+.vh{display:flex;align-items:center;gap:8px;width:100%;padding:0 5px 9px}
+.vh .ve{font-size:18px;line-height:1.2}.vh b{font-size:13px;font-weight:700;letter-spacing:.1em}.vh .vt{margin-left:auto;font-size:14px;color:#6d5f66}
+.vi{background:rgba(255,255,255,.93);border-radius:17px;padding:0 12px;box-shadow:0 2px 8px rgba(120,60,90,.07)}
+.di{display:flex;align-items:center;gap:12px;width:100%;text-align:left}.di+.di{border-top:1px solid #f3eaee}
+button.di{padding:12px 0}
+.dt{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 0}
+.ob{flex:none;width:34px;text-align:center;font-size:27px;line-height:1.1}
+.oi{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center}
+.dx{flex:1;min-width:0;display:block}.tt{display:block;font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.tt.dn{color:#8f8389;text-decoration:line-through}
+.ds{display:flex;flex-wrap:wrap;align-items:center;gap:5px 7px;margin-top:4px;font-size:12.5px;color:#7d6f76}
+.dc{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:3px 9px;font-size:11.5px;font-weight:600;background:#fbe3ee;color:#a3165a}
+.dc:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.dc.v{background:#dff3e8;color:#157347}.dc.a{background:#fdeccd;color:#8a5a00}.dc.l{background:#ebe3fa;color:#5b3fa8}.dc.r{background:#fde4e6;color:#b81f2e}
+.dk{position:relative;flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid #b9aab1;display:grid;place-items:center;color:#fff}.dk:after{content:'';position:absolute;inset:-11px}
+.dk.ok{border:0;background:var(--ve)}.dk:active{transform:scale(.9)}
+.dn2{font-size:13.5px;font-weight:600;text-align:right}
+.aldia{align-self:flex-start;padding:7px 13px;border-radius:30px;background:#fdeef5;color:#8d1c50;font-size:13px;font-weight:600}
+main.midia{max-width:none;padding-left:max(18px,calc(50% - 222px));padding-right:max(18px,calc(50% - 222px));background:linear-gradient(165deg,#fdeaf2,#fbd5e6 30%,#eadcf7 62%,#d9f0e4);gap:14px}
+.dh{font-weight:400;font-size:31px;margin-top:8px}.dh span{font-weight:500;color:var(--mag)}
+.dsub{font-size:14.5px;color:#6f5d66;margin-top:3px}
 .torta{position:relative;cursor:pointer;margin:-6px -8px}
 .torta svg{display:block;width:100%;height:auto;max-height:36vh;margin:0 auto}
 .torta .pc{font-size:12.5px;font-weight:600;fill:#5e565b;font-family:inherit}
