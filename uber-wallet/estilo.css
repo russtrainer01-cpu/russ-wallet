@@ -246,3 +246,16 @@ button.caja.opc{display:flex}
 .deuda-top{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left}
 .deuda-top .r b{font-size:16px;font-weight:600}
 .deuda-c .barra{margin:2px 0}
+
+/* jornada, letra grande */
+.meta-c{gap:0}
+.meta-top{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left}
+.jornada{border-top:1px solid var(--li);margin-top:12px;padding-top:10px;display:flex;flex-direction:column;gap:6px}
+.jornada .m{display:flex;align-items:center;gap:7px}
+.vivo{width:8px;height:8px;border-radius:50%;background:#50c878;display:inline-block;flex:none}
+.jornada-n{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.jornada-n b{font-size:17px;font-weight:700}
+.jornada-n b.amb{font-size:15px}
+body.grande main,body.grande .panel{zoom:1.15}
+body.grande nav{zoom:1.1}
+body.grande #acc{zoom:1.12}

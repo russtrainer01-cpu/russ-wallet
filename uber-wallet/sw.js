@@ -1,5 +1,5 @@
 // sube este número en cada mejora para que aparezca el aviso de nueva versión
-const C = 'uberwallet-5';
+const C = 'uberwallet-6';
 const F = ['./', 'index.html', 'estilo.css', 'app.js', 'manifest.webmanifest', 'img/icono-180.png', 'img/icono-192.png', 'img/icono-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F.map(u => new Request(u, {cache: 'reload'}))))));
 self.addEventListener('message', e => { if (e.data === 'actualizar') self.skipWaiting(); });
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
 
 // avisos al celular (los manda la función de Supabase)
 // el tag dice de qué es el aviso: uw-fijo| pagos fijos, uw-venc| vencimientos, lo demás es de la agenda
-const adonde = d => { const t = String(d.tag || ''); return t.startsWith('uw-deuda|') ? './?ir=deudas' : t.startsWith('uw-fijo|') ? './?ir=auto' : t.startsWith('uw-venc|') ? './?ir=mant' : d.ir === 'agenda' ? './?ir=agenda' : './'; };
+const adonde = d => { const t = String(d.tag || ''); return t.startsWith('uw-deuda|') ? './?ir=deudas' : t.startsWith('uw-fijo|') ? './?ir=auto' : t.startsWith('uw-venc|') || t.startsWith('uw-mant|') || t.startsWith('uw-km|') ? './?ir=mant' : d.ir === 'agenda' ? './?ir=agenda' : './'; };
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = {title: 'Uber Wallet', body: e.data ? e.data.text() : ''}; }

@@ -47,7 +47,7 @@ const LUGAR = {mano: 'En efectivo', cuenta: 'En la cuenta'};
 
 /* ---------- datos ---------- */
 function inicial() {
-  return {v: 3, nombre: '', listo: false, apps: {uber: {on: true, dia: null}, didi: {on: true, dia: null}, cabify: {on: false, dia: null}}, movs: [], agenda: [], auto: autoInicial(), meta: metaInicial(), deudas: [], tareas: [], dispositivo: '', push: false, sincro: null, respaldo: ''};
+  return {v: 3, nombre: '', listo: false, apps: {uber: {on: true, dia: null}, didi: {on: true, dia: null}, cabify: {on: false, dia: null}}, movs: [], agenda: [], auto: autoInicial(), meta: metaInicial(), deudas: [], tareas: [], jornadas: [], clientes: [], letra: 'normal', dispositivo: '', push: false, sincro: null, respaldo: ''};
 }
 let bloqueado = false;
 function cargar() {
@@ -60,7 +60,7 @@ function cargar() {
     PAGAN.forEach(a => { d.apps = d.apps || {}; d.apps[a] = Object.assign({}, base.apps[a], d.apps[a]); });
     if (!Array.isArray(d.agenda)) d.agenda = [];
     if (!(d.v >= 2)) { PAGAN.forEach(x => { d.apps[x].dia = null; }); d.v = 2; }   // antes venía miércoles sin que nadie lo eligiera
-    arreglarAuto(d); arreglarMeta(d); arreglarDeudas(d); d.v = 3;
+    arreglarAuto(d); arreglarMeta(d); arreglarDeudas(d); arreglarExtras(d); d.v = 3;
     return Object.assign(base, d);
   } catch (e) { return inicial(); }
 }
@@ -160,6 +160,7 @@ function vInicio() {
   const s = saldos(), deb = appsOn().reduce((t, a) => t + s.debe[a], 0);
   return `
     <div class="r"><span class="m">${D.nombre ? 'Hola, ' + esc(D.nombre) : 'Hola'}</span><span class="m">${cap(DIAS[aFecha(hoy()).getDay()])} ${aFecha(hoy()).getDate()}</span></div>
+    ${pushEstado() === 'activo' ? '' : cajaAvisos()}
     ${tarjetaMeta()}
     ${panelHoy()}
     <div class="tit"><h3>TU DINERO</h3><button class="link" data-a="tab" data-v="historial">Movimientos ›</button></div>
@@ -201,8 +202,10 @@ function vAjustes() {
     <div class="caja lista">
       <button class="opc" data-a="corregir"><span class="txt"><span>Corregir saldos</span><span class="m">Si lo que tienes en efectivo, en la cuenta o lo que te debe una app no coincide</span></span><span class="gris">›</span></button>
     </div>
+    <h3>PANTALLA</h3>
+    <div class="caja lista"><button class="opc" data-a="letra"><span class="txt"><span>Letra grande</span><span class="m">Agranda letras y botones para verlos mejor con sol</span></span><span class="tog ${D.letra === 'grande' ? 'on' : ''}" role="switch" aria-checked="${D.letra === 'grande'}"></span></button></div>
     <h3>AVISOS</h3>
-    <div class="caja lista"><button class="opc" data-a="avisos"><span class="txt"><span>Avisos al celular</span><span class="m">${{activo: 'Activados: te aviso de viajes, pagos y vencimientos', apagado: 'Apagados', iphone: 'En iPhone, primero agrega la app a la pantalla de inicio', bloqueado: 'Bloqueados en la configuración del celular', 'sin-soporte': 'Este navegador no permite avisos'}[pushEstado()]}</span></span><span class="tog ${pushEstado() === 'activo' ? 'on' : ''}" role="switch" aria-checked="${pushEstado() === 'activo'}"></span></button></div>
+    <div class="caja lista"><button class="opc" data-a="avisos"><span class="txt"><span>Avisos al celular</span><span class="m">${{activo: 'Activados: te recuerdo viajes, pagos, cuotas, tareas y vencimientos', apagado: 'Apagados', iphone: 'En iPhone, primero agrega la app a la pantalla de inicio', bloqueado: 'Bloqueados en la configuración del celular', 'sin-soporte': 'Este navegador no permite avisos'}[pushEstado()]}</span></span><span class="tog ${pushEstado() === 'activo' ? 'on' : ''}" role="switch" aria-checked="${pushEstado() === 'activo'}"></span></button></div>
     <h3>COPIA DE TUS DATOS</h3>
     <div class="caja lista">
       <button class="opc" data-a="bajar"><span class="txt"><span>Guardar una copia</span><span class="m">${D.respaldo ? 'La última fue el ' + esc(D.respaldo) : 'Todavía no has guardado ninguna'}</span></span><span class="gris">›</span></button>
@@ -233,6 +236,7 @@ function vBienvenida() {
 }
 
 function pintar() {
+  aplicarLetra();
   const main = $('#vista');
   if (!D.listo) {
     main.innerHTML = vBienvenida(); main.classList.add('sinacc');
@@ -264,7 +268,7 @@ function abrir(estado) {
 function cerrar() { H = null; $('#hoja').hidden = true; $('#hoja').innerHTML = ''; }
 function pintarHoja() {
   const p = $('#hoja .panel'), y = p ? p.scrollTop : 0;
-  const f = {deuda: hDeuda, tarea: hTarea, deben: hDeben, meta: hMeta, fijos: hFijos, km: hKm, mant: hMant, venc: hVenc, agregar: hAgregarAuto, agendar: hAgendar, viaje: hViaje, gasto: hGasto, cobro: hCobro, pase: hPase, ajuste: hAjuste, corregir: hCorregir, borrartodo: hBorrarTodo, subir: hSubir}[H.tipo];
+  const f = {cierre: hCierre, deuda: hDeuda, tarea: hTarea, deben: hDeben, meta: hMeta, fijos: hFijos, km: hKm, mant: hMant, venc: hVenc, agregar: hAgregarAuto, agendar: hAgendar, viaje: hViaje, gasto: hGasto, cobro: hCobro, pase: hPase, ajuste: hAjuste, corregir: hCorregir, borrartodo: hBorrarTodo, subir: hSubir}[H.tipo];
   $('#hoja').innerHTML = `<div class="panel" role="dialog" aria-modal="true">${f()}</div>`;
   $('#hoja .panel').scrollTop = y;
 }
@@ -478,7 +482,7 @@ function guardarHoja() {
     appsOn().forEach(a => ajuste(a, numero(H.debe[a]) * H.signo[a] - s.debe[a]));
     ordenar(); fin(n ? 'Saldos corregidos' : 'No había nada que cambiar');
   } else if (t === 'borrartodo') {
-    const v = D; D = inicial(); D.nombre = v.nombre; D.dispositivo = v.dispositivo; D.push = v.push; D.auto = Object.assign(v.auto, {desde: hoy()}); D.meta = v.meta; ui.tab = 'inicio'; fin('Listo, empiezas de cero'); sincronizar(true);
+    const v = D; D = inicial(); D.nombre = v.nombre; D.dispositivo = v.dispositivo; D.push = v.push; D.auto = Object.assign(v.auto, {desde: hoy()}); D.meta = v.meta; D.letra = v.letra; D.clientes = v.clientes; ui.tab = 'inicio'; fin('Listo, empiezas de cero'); sincronizar(true);
   } else if (t === 'subir') {
     const v = D; D = H.datos; D.listo = true; D.dispositivo = v.dispositivo; D.push = v.push; D.sincro = null; fin('Copia recuperada'); sincronizar(true);
   }
@@ -521,7 +525,7 @@ function leerCopia(file) {
     try {
       const d = JSON.parse(r.result);
       if (!d || !Array.isArray(d.movs) || !d.apps) throw 0;
-      const base = inicial(); PAGAN.forEach(a => { d.apps[a] = Object.assign({}, base.apps[a], d.apps[a]); }); if (!Array.isArray(d.agenda)) d.agenda = []; arreglarAuto(d); arreglarMeta(d); arreglarDeudas(d);
+      const base = inicial(); PAGAN.forEach(a => { d.apps[a] = Object.assign({}, base.apps[a], d.apps[a]); }); if (!Array.isArray(d.agenda)) d.agenda = []; arreglarAuto(d); arreglarMeta(d); arreglarDeudas(d); arreglarExtras(d);
       abrir({tipo: 'subir', datos: Object.assign(base, d)});
     } catch (e) { aviso('Ese archivo no es una copia de Uber Wallet'); }
   };
@@ -565,7 +569,7 @@ function cajaAvisos() {
   const e = pushEstado();
   if (e === 'activo') return D.sincro && D.sincro.error ? '<div class="caja aviso-c"><b>Avisos al celular</b><span class="m">No se pudieron actualizar los avisos. Se vuelve a intentar cuando tengas internet.</span></div>' : '';
   const txt = {
-    apagado: 'Actívalos para que la app te avise de tus viajes, pagos y vencimientos, aunque esté cerrada.',
+    apagado: 'Actívalos para que te recuerde todo al celular: viajes, pagos, cuotas, tareas y vencimientos, aunque la app esté cerrada.',
     iphone: 'En iPhone, primero agrega la app a la pantalla de inicio (Compartir, Agregar a inicio) y ábrela desde el ícono.',
     bloqueado: 'Este celular tiene bloqueados los avisos de la app. Puedes permitirlos en la configuración del celular.',
     'sin-soporte': 'Este navegador no permite avisos. Abre la app desde el ícono en tu celular.'
@@ -609,6 +613,7 @@ function previaAviso() {
 }
 function hAgendar() {
   return `${cab(H.id ? 'Editar viaje agendado' : 'Agendar viaje')}
+    ${chipsClientes()}
     <div class="dos"><div><label class="l" for="ac">Cliente</label><div class="campo"><input id="ac" data-c="cliente" value="${esc(H.cliente)}" maxlength="30" placeholder="Ej: Marta"></div></div>
     <div><label class="l" for="at">Teléfono (opcional)</label><div class="campo"><input id="at" data-c="tel" value="${esc(H.tel)}" maxlength="20" inputmode="tel" placeholder="Ej: 11 2345 6789"></div></div></div>
     <div><label class="l" for="ad">Dónde lo buscas</label><div class="campo"><input id="ad" data-c="desde" value="${esc(H.desde)}" maxlength="80" autocomplete="street-address" placeholder="Dirección, ej: Av. Corrientes 1234, CABA"></div></div>
@@ -625,6 +630,7 @@ function hAgendar() {
 function guardarAgendado() {
   if (!H.h) return fallo('h', 'Elige la hora.');
   const a = {cliente: (H.cliente || '').trim(), tel: (H.tel || '').trim(), desde: (H.desde || '').trim(), hasta: (H.hasta || '').trim(), f: H.f || hoy(), h: H.h, precio: numero(H.precio), aviso: H.aviso, rep: H.rep, app: 'particular'};
+  recordarCliente(a);
   if (H.id) { const v = D.agenda.find(x => x.id === H.id); Object.assign(v, a); }
   else D.agenda.push(Object.assign({id: uid(), hechos: [], saltar: []}, a));
   ui.dia = a.rep === 'no' ? a.f : (ui.dia < a.f ? a.f : ui.dia);
@@ -766,6 +772,7 @@ function avisosAuto(t0) {
     const cuerpo = (`Vence el ${fechaLarga(v.f)}` + (v.nota ? ' · ' + v.nota : '')).slice(0, 200);
     poner(`venc|${v.id}|${v.f}|7`, en(sumDias(v.f, -7), 9), `${v.n}: vence en 7 días`.slice(0, 120), cuerpo);
     poner(`venc|${v.id}|${v.f}|1`, en(sumDias(v.f, -1), 9), `${v.n}: vence mañana`.slice(0, 120), cuerpo);
+    poner(`venc|${v.id}|${v.f}|0`, en(v.f, 9), `${v.n}: vence hoy`.slice(0, 120), cuerpo);
   });
   return r;
 }
@@ -978,7 +985,7 @@ function hAgregarAuto() {
 }
 
 /* ---------- meta del día ---------- */
-function metaInicial() { return {dias: [1, 2, 3, 4, 5, 6], paraTi: 25000, avisos: {llego: true, noche: true, domingo: false}}; }
+function metaInicial() { return {dias: [1, 2, 3, 4, 5, 6], paraTi: 25000, avisos: {llego: true, noche: true, domingo: true}}; }
 function arreglarMeta(d) {
   const b = metaInicial();
   if (!d.meta || typeof d.meta !== 'object') d.meta = b;
@@ -1005,9 +1012,9 @@ function gastoSemanal() {
 }
 const redondear = n => Math.ceil(n / 100) * 100;
 function calcularMeta(dias, paraTi) {
-  const n = dias.length || 1, fijos = redondear(totalFijos() / n), g = gastoSemanal(), gastos = redondear(g.total / n);
-  const diaria = fijos + gastos + (paraTi || 0);
-  return {n, fijos, gastos, g, paraTi: paraTi || 0, diaria, semana: diaria * dias.length, limpio: (paraTi || 0) * dias.length};
+  const n = dias.length || 1, fijos = redondear(totalFijos() / n), g = gastoSemanal(), gastos = redondear(g.total / n), cuotas = cuotasParaMeta(dias);
+  const diaria = fijos + gastos + cuotas.diaria + (paraTi || 0);
+  return {n, fijos, gastos, g, cuotas, paraTi: paraTi || 0, diaria, semana: diaria * dias.length, limpio: (paraTi || 0) * dias.length};
 }
 const metaHoy = () => calcularMeta(D.meta.dias, D.meta.paraTi);
 const trabajaEl = f => D.meta.dias.includes(aFecha(f).getDay());
@@ -1027,13 +1034,13 @@ function porViaje() {
 function tarjetaMeta() {
   const m = metaHoy(), f = hoy(), h = ganadoEl(f);
   if (!m.diaria) return '';
-  if (!trabajaEl(f)) return `<button class="caja meta-c libre" data-a="meta"><div class="r"><span class="m">Meta de hoy</span></div><b>Hoy es tu día libre</b>${h.g ? `<span class="m">Igual ganaste ${plata(h.g)}</span>` : ''}</button>`;
+  if (!trabajaEl(f)) return `<div class="caja meta-c libre"><button class="meta-top" data-a="meta"><div class="r"><span class="m">Meta de hoy</span></div><b>Hoy es tu día libre</b>${h.g ? `<span class="m">Igual ganaste ${plata(h.g)}</span>` : ''}</button>${lineaJornada()}</div>`;
   const p = Math.min(1, h.g / m.diaria), falta = m.diaria - h.g;
-  return `<button class="caja meta-c" data-a="meta">
+  return `<div class="caja meta-c"><button class="meta-top" data-a="meta">
     <div class="r"><span class="m">Meta de hoy</span>${falta <= 0 ? '<b class="amb">¡Llegaste!</b>' : ''}</div>
     <div class="meta-n"><span class="enorme ${falta <= 0 ? 'amb' : ''}">${plata(h.g)}</span><span class="m">de ${plata(m.diaria)}</span></div>
     <div class="barra"><i style="width:${Math.round(p * 100)}%"></i></div>
-  </button>`;
+  </button>${lineaJornada()}</div>`;
 }
 
 function abrirMeta() { abrir({tipo: 'meta', dias: D.meta.dias.slice(), paraTi: D.meta.paraTi, avisos: Object.assign({}, D.meta.avisos)}); }
@@ -1043,6 +1050,7 @@ function cuerpoMeta() {
   return `<div class="caja lista">
       <div class="fila"><span class="txt"><span><b>Pagos fijos</b></span><span class="m">${plata(totalFijos())} por semana ÷ ${m.n} ${m.n === 1 ? 'día' : 'días'}</span></span><span class="num">${plata(m.fijos)}</span></div>
       <div class="fila"><span class="txt"><span><b>Combustible y gastos</b></span><span class="m">${sg}</span></span><span class="num">${plata(m.gastos)}</span></div>
+      ${m.cuotas.total ? `<div class="fila"><span class="txt"><span><b>Cuotas de deudas</b></span><span class="m">${plata(m.cuotas.total)} en 30 días ÷ ${m.cuotas.dias} días</span></span><span class="num">${plata(m.cuotas.diaria)}</span></div>` : ''}
       <div class="fila"><span class="txt"><span><b>Para ti</b></span><span class="m">Lo que quieres ganar limpio</span></span>${campoPlata('paraTi', H.paraTi, 'mp', '', 'amb chico')}</div>
       <div class="fila"><span class="txt"><span><b>Meta de cada día</b></span></span><span class="num amb grande-n">${plata(m.diaria)}</span></div>
     </div>
@@ -1241,14 +1249,14 @@ function borrarDeuda() {
 /* ---------- tareas ---------- */
 const AVISAR_T = [[0, 'Sin aviso'], [-1, 'A la hora'], [15, '15 min antes'], [60, '1 hora antes']];
 function abrirTarea(t) {
-  abrir(t ? {tipo: 'tarea', id: t.id, txt: t.t, f: t.f, h: t.h || '', aviso: t.aviso || 0} : {tipo: 'tarea', id: null, txt: '', f: hoy(), h: '', aviso: 0});
+  abrir(t ? {tipo: 'tarea', id: t.id, txt: t.t, f: t.f, h: t.h || '', aviso: t.aviso || 0} : {tipo: 'tarea', id: null, txt: '', f: hoy(), h: '', aviso: -1});
 }
 function hTarea() {
   return `${cab(H.id ? 'Editar tarea' : 'Nueva tarea')}
     <div><label class="l" for="tt">¿Qué tienes que hacer?</label><div class="campo"><input id="tt" data-c="txt" value="${esc(H.txt)}" maxlength="60" placeholder="Ej: Llevar el auto al lavadero"></div>${errorDe('txt')}</div>
     <div class="dos"><div><label class="l" for="hf">Día</label><div class="campo"><input id="hf" type="date" data-c="f" value="${H.f}"></div></div>
     <div><label class="l" for="hh">Hora (opcional)</label><div class="campo"><input id="hh" type="time" data-c="h" value="${H.h}"></div></div></div>
-    ${H.h ? `<div><span class="l">Avisarme</span><div class="chips">${AVISAR_T.map(([n, t]) => `<button class="chip ${H.aviso === n ? 'sel' : ''}" data-a="t-aviso" data-v="${n}">${t}</button>`).join('')}</div></div>` : '<p class="m">Si le pones hora, te puedo avisar al celular.</p>'}
+    ${H.h ? `<div><span class="l">Avisarme</span><div class="chips">${AVISAR_T.map(([n, t]) => `<button class="chip ${H.aviso === n ? 'sel' : ''}" data-a="t-aviso" data-v="${n}">${t}</button>`).join('')}</div></div>` : '<p class="m">Sin hora, te aviso al celular a las 9 de la mañana de ese día.</p>'}
     <button class="btn" data-a="guardar">${H.id ? 'Guardar cambios' : 'Guardar tarea'}</button>
     ${H.id ? '<button class="btn borrar" data-a="t-borrar">Borrar esta tarea</button>' : ''}`;
 }
@@ -1325,14 +1333,122 @@ function avisosDeudas(t0) {
     const cuerpo = `Cuota ${k} de ${x.total} · vence el ${fechaLarga(f)}`;
     poner(`deuda|${x.id}|${k}|3`, en(sumDias(f, -3), 9), `${x.n}: ${plata(x.cuota)} vence en 3 días`, cuerpo);
     poner(`deuda|${x.id}|${k}|1`, en(sumDias(f, -1), 9), `${x.n}: ${plata(x.cuota)} vence mañana`, cuerpo);
+    poner(`deuda|${x.id}|${k}|0`, en(f, 9), `${x.n}: hoy vence la cuota de ${plata(x.cuota)}`, cuerpo);
   }));
   D.tareas.forEach(t => {
-    if (t.hecho || !t.h || !t.aviso) return;
+    if (t.hecho) return;
+    if (!t.h) return poner(`tarea|${t.id}|${t.f}`, en(t.f, 9), `Hoy tienes que: ${t.t}`, 'Tarea de hoy. Tócala en Inicio cuando la hagas.');
+    if (!t.aviso) return;
     const [hh, mm] = t.h.split(':').map(Number), antes = t.aviso > 0 ? t.aviso : 0;
     poner(`tarea|${t.id}|${t.f}${t.h}`, en(t.f, hh, mm) - antes * 60000, antes ? `En ${antes === 60 ? '1 hora' : antes + ' min'}: ${t.t}` : t.t, `Tarea de hoy a las ${t.h}`);
   });
   return r;
 }
+
+/* ---------- más avisos: cobros de las apps y mantenimiento ---------- */
+function avisosVarios(t0) {
+  const r = [], fin = t0 + 31 * 86400000, f0 = aTexto(new Date(t0)), s = saldos();
+  const en = (f, hh) => { const d = aFecha(f); d.setHours(hh, 0, 0, 0); return d.getTime(); };
+  const poner = (id, c, titulo, cuerpo) => { if (c > t0 && c <= fin) r.push({id, cuando: new Date(c).toISOString(), titulo: titulo.slice(0, 120), cuerpo: cuerpo.slice(0, 200)}); };
+  // el día que paga cada app, a las 18, si le debe
+  appsOn().forEach(a => {
+    const dia = D.apps[a].dia, debe = s.debe[a]; if (dia == null || debe <= 0) return;
+    for (let i = 0; i < 31; i++) { const f = sumDias(f0, i); if (aFecha(f).getDay() === dia) poner(`cobro|${a}|${f}`, en(f, 18), `¿Ya te pagó ${APPS[a].n}?`, `Te debe ${plata(debe)}. Si ya te depositó, toca Me pagó.`); }
+  });
+  // mantenimiento: si falta poco o ya se pasó, al día siguiente a las 9
+  A().mant.forEach(x => { const e = estadoKm(x); if (e && (e.pasado || e.falta <= 500)) poner(`mant|${x.id}|${x.ult}`, en(sumDias(f0, 1), 9), `${x.n}: ${textoKm(e).toLowerCase()}`, 'Revisa Mantenimiento en la pestaña Auto.'); });
+  // los lunes a las 9, si hace más de una semana que no anota el kilometraje
+  if (A().mant.some(x => x.ult != null)) {
+    for (let i = 0; i < 31; i++) {
+      const f = sumDias(f0, i); if (aFecha(f).getDay() !== 1) continue;
+      if (!A().kmF || diasEntre(A().kmF, f) > 7) poner(`km|${f}`, en(f, 9), 'Anota el kilometraje del auto', 'Así te aviso a tiempo del cambio de aceite y el service.');
+    }
+  }
+  return r;
+}
+const diasEntre = (a, b) => Math.round((aFecha(b) - aFecha(a)) / 86400000);
+
+/* ---------- jornada y cierre del día ---------- */
+function arreglarExtras(d) {
+  if (!Array.isArray(d.jornadas)) d.jornadas = [];
+  if (!Array.isArray(d.clientes)) d.clientes = [];
+  if (d.letra !== 'grande') d.letra = 'normal';
+  return d;
+}
+const jornadaActiva = () => D.jornadas.find(j => !j.fin) || null;
+const fechaDeIso = iso => aTexto(new Date(iso));
+const horaDeIso = iso => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function minutosEl(f, ahora) {   // minutos trabajados en jornadas que empezaron ese día
+  const t = ahora || Date.now();
+  return D.jornadas.filter(j => fechaDeIso(j.ini) === f).reduce((s, j) => s + Math.max(0, ((j.fin ? new Date(j.fin).getTime() : t) - new Date(j.ini).getTime()) / 60000), 0);
+}
+const textoHoras = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? `${h} h${r ? ' ' + r + ' min' : ''}` : `${r} min`; };
+function porHora(f, ahora) { const m = minutosEl(f, ahora); return m >= 1 ? Math.round(ganadoEl(f).g / (m / 60)) : 0; }
+function lineaJornada() {
+  const j = jornadaActiva(), f = hoy();
+  if (j) {
+    const fj = fechaDeIso(j.ini), m = minutosEl(fj), ph = porHora(fj);
+    return `<div class="jornada"><div class="r"><span class="m"><i class="vivo"></i>En jornada desde las ${horaDeIso(j.ini)}</span><button class="mini-b" data-a="jornada-fin">Terminar</button></div>
+      <div class="jornada-n"><b>${textoHoras(m)}</b>${ph ? `<b class="amb">${plata(ph)} por hora</b>` : '<span class="m">El valor por hora aparece con tu primer viaje</span>'}</div></div>`;
+  }
+  const m = minutosEl(f);
+  return `<div class="jornada"><div class="r">${m ? `<span class="m">Hoy trabajaste ${textoHoras(m)}${porHora(f) ? ' · ' + plata(porHora(f)) + ' por hora' : ''}</span>` : '<span class="m">¿Empiezas a trabajar?</span>'}<button class="mini-b si" data-a="jornada-ini">${m ? 'Seguir' : 'Empezar jornada'}</button></div></div>`;
+}
+function empezarJornada() {
+  if (jornadaActiva()) return;
+  D.jornadas.push({id: uid(), ini: new Date().toISOString(), fin: null});
+  if (D.jornadas.length > 400) D.jornadas = D.jornadas.slice(-400);
+  guardar(); pintar(); pedirSincro(); aviso('Jornada empezada. ¡Buen día!');
+}
+function terminarJornada() {
+  const j = jornadaActiva(); if (!j) return;
+  j.fin = new Date().toISOString(); guardar(); pintar(); pedirSincro();
+  abrir({tipo: 'cierre', f: fechaDeIso(j.ini)});
+}
+function hCierre() {
+  const f = H.f, gan = ganadoEl(f), m = metaHoy(), min = minutosEl(f), ph = porHora(f);
+  let gas = 0; D.movs.forEach(x => { if (x.t === 'gasto' && x.f === f && x.cat !== 'fijo' && x.cat !== 'deuda') gas += x.monto; });
+  const limpio = gan.g - gas, d = aFecha(f), meta = trabajaEl(f) && m.diaria;
+  const fila = (a, b, c) => `<div class="fila"><span class="txt"><span class="gris">${a}</span></span><span class="num ${c || ''}">${b}</span></div>`;
+  return `${cab('Así te fue hoy')}
+    <span class="m" style="margin-top:-10px">${cap(DIAS[d.getDay()])} ${d.getDate()} de ${MESES[d.getMonth()]}</span>
+    <div class="resumen"><span class="m">Te quedó limpio</span><span class="enorme ${limpio < 0 ? 'rojo' : 'amb'}">${plata(limpio)}</span></div>
+    <div class="caja lista">${fila('Ganaste', plata(gan.g))}${fila('Gastaste', gas ? conSigno(-gas) : '$0', gas ? 'rojo' : '')}${fila('Viajes', gan.n)}${fila('Horas', min ? textoHoras(min) : '—')}${fila('Por hora', ph ? plata(ph) : '—', 'amb')}</div>
+    ${meta ? (gan.g >= m.diaria ? `<div class="caja r"><span class="hoy-c si" style="background:var(--amb);border-color:var(--amb)"></span><b style="flex:1">Llegaste a tu meta de ${plata(m.diaria)}</b></div>` : `<div class="caja"><span class="m">Te faltaron ${plata(m.diaria - gan.g)} para tu meta de ${plata(m.diaria)}.</span></div>`) : ''}
+    <p class="m">Los pagos fijos y las cuotas no se cuentan aquí, porque ya están en tu meta.</p>
+    <button class="btn" data-a="cerrar">Listo</button>`;
+}
+
+/* ---------- clientes frecuentes ---------- */
+function recordarCliente(a) {
+  const n = (a.cliente || '').trim(); if (!n) return;
+  const k = n.toLowerCase(), i = D.clientes.findIndex(c => c.n.toLowerCase() === k);
+  const c = {n, tel: a.tel, desde: a.desde, hasta: a.hasta, precio: a.precio || 0};
+  if (i >= 0) D.clientes.splice(i, 1);
+  D.clientes.unshift(c);
+  if (D.clientes.length > 20) D.clientes.length = 20;
+}
+function chipsClientes() {
+  if (H.id || !D.clientes.length) return '';
+  return `<div><span class="l">Clientes frecuentes</span><div class="chips">${D.clientes.slice(0, 8).map((c, i) => `<button class="chip ${H.cliente && H.cliente.toLowerCase() === c.n.toLowerCase() ? 'sel' : ''}" data-a="a-cliente" data-v="${i}">${esc(c.n)}</button>`).join('')}</div></div>`;
+}
+
+/* ---------- avisos de la jornada ---------- */
+function avisosJornada(t0) {
+  const j = jornadaActiva(); if (!j) return [];
+  const f = fechaDeIso(j.ini), c = aFecha(f); c.setHours(22, 0, 0, 0);
+  if (c.getTime() <= t0) return [];
+  return [{id: `jornada|${j.id}`, cuando: c.toISOString(), titulo: '¿Terminaste tu jornada?', cuerpo: 'Abre Uber Wallet y toca Terminar para ver cómo te fue hoy.'}];
+}
+
+/* ---------- cuotas de deudas en la meta ---------- */
+function cuotasParaMeta(dias) {
+  const en30 = sumDias(hoy(), 30);
+  const total = D.deudas.reduce((t, x) => t + cuotasHasta(x, en30).length * x.cuota, 0);
+  let n = 0; for (let i = 0; i < 30; i++) if (dias.includes(aFecha(sumDias(hoy(), i)).getDay())) n++;
+  return {total, dias: n || 1, diaria: total ? redondear(total / (n || 1)) : 0};
+}
+const aplicarLetra = () => document.body.classList.toggle('grande', D.letra === 'grande');
 
 /* ---------- avisos al celular (como en Russ Trainer) ---------- */
 const FN = 'https://yarqttoduryzhinnxgio.supabase.co/functions/v1/uber-wallet';
@@ -1364,7 +1480,7 @@ function listaAvisos(ahora) {
       r.push({id: `${a.id}|${f}`, cuando: new Date(c).toISOString(), titulo: t.titulo, cuerpo: t.cuerpo});
     });
   }
-  return r.concat(avisosAuto(t0), avisosMeta(t0), avisosDeudas(t0)).sort((x, y) => x.cuando.localeCompare(y.cuando)).slice(0, 300);
+  return r.concat(avisosAuto(t0), avisosMeta(t0), avisosDeudas(t0), avisosJornada(t0), avisosVarios(t0)).sort((x, y) => x.cuando.localeCompare(y.cuando)).slice(0, 300);
 }
 const b64aBytes = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...b].map(c => c.charCodeAt(0))); };
 async function llamar(cuerpo) {
@@ -1438,6 +1554,9 @@ const acciones = {
   'ag-editar': (v, b) => { const a = D.agenda.find(x => x.id === v); if (a) nuevoAgendado(a, b.dataset.f); },
   'ag-hecho': (v, b) => yaLoHice(v, b.dataset.f),
   meta: abrirMeta,
+  'jornada-ini': empezarJornada,
+  'jornada-fin': terminarJornada,
+  letra: () => { D.letra = D.letra === 'grande' ? 'normal' : 'grande'; guardar(); aplicarLetra(); pintar(); },
   deben: () => abrir({tipo: 'deben'}),
   'deuda-nueva': () => abrirDeuda(null),
   'deuda-editar': v => { const x = D.deudas.find(z => z.id === v); if (x) abrirDeuda(x); },
@@ -1483,6 +1602,7 @@ const enHoja = {
   'h-rep': v => { H.rep = v; pintarHoja(); },
   'h-mant': v => { H.mant = v || null; if (v && !H.km) H.km = A().km || ''; H.err = null; pintarHoja(); },
   cobro: v => nuevoCobro(v),
+  'a-cliente': v => { const c = D.clientes[Number(v)]; if (!c) return; Object.assign(H, {cliente: c.n, tel: c.tel || '', desde: c.desde || '', hasta: c.hasta || '', precio: c.precio || ''}); pintarHoja(); },
   'd-modo': v => { H.modo = v; H.err = null; pintarHoja(); },
   'd-rep': v => { H.rep = v; H.err = null; pintarHoja(); },
   'd-dias': v => { H.diaS = Number(v); pintarHoja(); },
@@ -1556,6 +1676,7 @@ document.addEventListener('visibilitychange', () => {
   if ($('#hoja').hidden) pintar();
   sincronizar(false);
 });
+setInterval(() => { if (!document.hidden && $('#hoja').hidden && ui.tab === 'inicio' && D.listo && jornadaActiva()) pintar(); }, 60000);
 ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), {passive: false}));
 
 pintar();
