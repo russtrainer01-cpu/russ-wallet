@@ -221,3 +221,28 @@ button.caja.opc{display:flex}
 .campo.chico input{font-size:16px;font-weight:700;padding:8px 0;text-align:right}
 .grande-n{font-size:20px !important;font-weight:700}
 .mini-b.ir2{border-color:#4682c8;color:#6ea3e0}
+
+/* inicio liviano, hoy y deudas */
+.volver{align-self:flex-start;margin-bottom:-6px}
+.deben-f{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
+.deben-f .m{flex:1;font-size:14px}
+.deben-f b{font-size:15px;font-weight:600}
+.hoy{padding:2px 16px}
+.hoy-f{display:flex;align-items:center;gap:12px;padding:11px 0}
+.hoy .hoy-f+.hoy-f{border-top:1px solid var(--li)}
+.hoy-f .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left}
+.hoy-f .txt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.hoy-f .txt>span.m{font-size:12.5px}
+.hoy-f .txt b{font-weight:600}
+.hoy-c{width:24px;height:24px;border-radius:50%;flex:none;border:2px solid var(--amb);position:relative}
+.hoy-c.ro{border-color:var(--ro)}
+.hoy-c.si{background:var(--mu);border-color:var(--mu)}
+.hoy-c.si::after{content:"";position:absolute;left:7px;top:3px;width:5px;height:10px;border:solid #121417;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.hoy-f.hecho .txt b{color:var(--mu);text-decoration:line-through}
+.hoy-m{width:24px;height:24px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:var(--ros);color:var(--ro)}
+.hoy-m.am{background:var(--ambs);color:var(--amb)}
+.deuda-tot b{display:block;font-size:22px;font-weight:700;margin-top:2px}
+.deuda-c{display:flex;flex-direction:column;gap:8px}
+.deuda-top{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left}
+.deuda-top .r b{font-size:16px;font-weight:600}
+.deuda-c .barra{margin:2px 0}
