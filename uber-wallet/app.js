@@ -279,23 +279,41 @@ function vAjustes() {
     <p class="m nota">Uber Wallet · versión ${VERSION}</p>`;
 }
 function vBienvenida() {
-  const b = H && H.tipo === 'bienvenida' ? H : (H = {tipo: 'bienvenida', nombre: D.nombre, apps: appsOn(), mano: '', cuenta: '', debe: {}});
-  return `
-    <div class="hero" style="padding-top:20px">${ic('U', '#ffb020', '#121417')}<h1 style="margin-top:10px">Bienvenido a Uber Wallet</h1><span class="m">Anota tus viajes y gastos, y sabe siempre cuánto dinero tienes y cuánto te deben las apps.</span></div>
-    <div><label class="l" for="bn">¿Cómo te llamas?</label><div class="campo"><input id="bn" data-c="b-nombre" value="${esc(b.nombre)}" maxlength="20" placeholder="Tu nombre"></div></div>
-    <div><span class="l">¿Con qué apps trabajas?</span><div class="chips">${PAGAN.map(a => `<button class="chip app ${b.apps.includes(a) ? 'sel' : ''}" style="--c:${APPS[a].c};--t:${APPS[a].t}" data-a="b-app" data-v="${a}">${APPS[a].n}</button>`).join('')}</div></div>
-    <h3>¿CUÁNTO DINERO TIENES HOY?</h3>
-    <div class="dos">
-      <div><label class="l" for="bm">En efectivo</label>${campoPlata('b-mano', b.mano, 'bm')}</div>
-      <div><label class="l" for="bc">En la cuenta</label>${campoPlata('b-cuenta', b.cuenta, 'bc')}</div>
+  const b = H && H.tipo === 'bienvenida' ? H : (H = {tipo: 'bienvenida', paso: 0, nombre: D.nombre, apps: appsOn(), mano: '', cuenta: '', debe: {}});
+  const pasos = b.apps.length ? 5 : 4, p = Math.min(b.paso || 0, pasos - 1);
+  const arriba = `<div class="b-top"><button class="link gris" data-a="b-atras">‹ Atrás</button><div class="puntos">${Array.from({length: pasos - 1}, (_, i) => `<i class="${i + 1 === p ? 'on' : ''}"></i>`).join('')}</div><span></span></div>`;
+  const tit = (k, t, sub) => `<div class="b-tit">${tile(k, '#ffb020')}<h1>${t}</h1></div>${sub ? `<p class="m">${sub}</p>` : ''}`;
+  const sig = (t, a) => `<button class="btn b-sig" data-a="${a || 'b-sig'}">${t} →</button>`;
+  if (p === 0) return `
+    <div class="b-hola">
+      <img class="b-icono" src="img/icono-512.png" alt="">
+      <h1>Bienvenido a<br><span class="amb">Uber Wallet</span></h1>
+      <p class="m">Anota tus viajes y gastos, y sabe siempre cuánto dinero tienes y cuánto te deben las apps.</p>
+      <div class="b-puntos">
+        <div>${tile('ruta', '#ffb020')}<span>Tus viajes y lo que te queda</span></div>
+        <div>${tile('efectivo', '#ffb020')}<span>Tu efectivo y tu cuenta</span></div>
+        <div>${tile('campana', '#ffb020')}<span>Avisos de pagos, cuotas y viajes</span></div>
+      </div>
     </div>
-    ${b.apps.length ? `<h3>¿CUÁNTO TE DEBE CADA APP HOY?</h3><span class="m" style="margin-top:-6px">Lo que todavía no te han pagado. Si no lo sabes, déjalo vacío.</span>
-    <div class="dos">${b.apps.map(a => `<div><label class="l" for="bd${a}">${APPS[a].n}</label>${campoPlata('b-debe', b.debe[a] || '', 'bd' + a, a)}</div>`).join('')}</div>` : ''}
-    <button class="btn" data-a="empezar">Empezar</button>
-    <p class="m nota">Después puedes cambiar todo esto en Ajustes.</p>
+    ${sig('Empezar')}
     <button class="btn sec" data-a="nube-recuperar">${svg('nube')}Ya la usaba: recuperar con mi código</button>`;
+  if (p === 1) return `${arriba}${tit('persona', '¿Cómo te llamas?', 'Así te saludo cada día.')}
+    <div class="campo b-campo"><input id="bn" data-c="b-nombre" value="${esc(b.nombre)}" maxlength="20" placeholder="Tu nombre" aria-label="Tu nombre" autocomplete="given-name"></div>
+    <div class="b-esp"></div>${sig('Siguiente')}`;
+  if (p === 2) return `${arriba}${tit('ruta', '¿Con qué apps trabajas?', 'Elige todas las que uses.')}
+    <div class="b-apps">${PAGAN.map(a => `<button class="${b.apps.includes(a) ? 'sel' : ''}" data-a="b-app" data-v="${a}" aria-pressed="${b.apps.includes(a)}">${icApp(a)}<b>${APPS[a].n}</b><span class="b-check">${b.apps.includes(a) ? svg('check') : ''}</span></button>`).join('')}</div>
+    <p class="m">Los viajes particulares siempre están.</p>
+    <div class="b-esp"></div>${sig('Siguiente')}`;
+  if (p === 3) return `${arriba}${tit('efectivo', '¿Cuánto dinero tienes hoy?', 'Así empiezo con tus números reales.')}
+    <div class="caja b-plata">${tile('efectivo', '#50c878')}<span class="pt"><label class="m" for="bm">En efectivo</label>${campoPlata('b-mano', b.mano, 'bm')}</span></div>
+    <div class="caja b-plata">${tile('banco', '#4682c8')}<span class="pt"><label class="m" for="bc">En la cuenta</label>${campoPlata('b-cuenta', b.cuenta, 'bc')}</span></div>
+    <p class="m">Si no lo sabes exacto, pon un número aproximado.</p>
+    <div class="b-esp"></div>${b.apps.length ? sig('Siguiente') : sig('Empezar a usarla', 'empezar')}`;
+  return `${arriba}${tit('deuda', '¿Cuánto te debe cada app?', 'Lo que todavía no te han pagado. Si no lo sabes, déjalo vacío.')}
+    ${b.apps.map(a => `<div class="caja b-plata">${icApp(a)}<b class="b-app-n">${APPS[a].n}</b>${campoPlata('b-debe', b.debe[a] || '', 'bd' + a, a, 'amb')}</div>`).join('')}
+    <div class="resumen"><span>Después puedes cambiar todo esto en Ajustes.</span></div>
+    <div class="b-esp"></div>${sig('Empezar a usarla', 'empezar')}`;
 }
-
 function pintar() {
   aplicarLetra();
   const main = $('#vista');
@@ -1775,6 +1793,8 @@ const acciones = {
   bajar: bajarCopia,
   subir: () => { const i = $('#archivo'); if (i) { i.value = ''; i.click(); } },
   borrartodo: () => abrir({tipo: 'borrartodo'}),
+  'b-sig': () => { H.paso = (H.paso || 0) + 1; pintar(); $('#vista').scrollTop = 0; const i = $('#vista input'); if (i && H.paso === 1) i.focus(); },
+  'b-atras': () => { H.paso = Math.max(0, (H.paso || 0) - 1); pintar(); },
   'b-app': v => { const l = H.apps; H.apps = l.includes(v) ? l.filter(x => x !== v) : PAGAN.filter(a => a === v || l.includes(a)); pintar(); },
   empezar: () => {
     const b = H; D.nombre = (b.nombre || '').trim(); PAGAN.forEach(a => { D.apps[a].on = b.apps.includes(a); });
