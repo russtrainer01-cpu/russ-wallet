@@ -381,3 +381,19 @@ label.sw input:checked{background:var(--fuc)}label.sw input:checked::after{left:
 .gempieza .etq{margin:0;font-size:12.5px;font-weight:600;color:var(--ve)}
 .gempieza b{font-size:16px;color:var(--tx)}
 .gempieza .gbot{display:flex;gap:6px}.gempieza i{width:40px;height:40px}
+
+/* borrar */
+.pap{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#84717a;background:#f8f1f4;position:relative}.pap:after{content:'';position:absolute;inset:-6px -4px}.pap:active{background:#fde4e6;color:var(--ro)}
+.di .pap{margin-right:-2px}
+.filap{display:flex;align-items:center;gap:10px}.filap .fila{flex:1;min-width:0}
+.btn.bor{display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid #f3c4ca;background:#fff6f7;color:#c22336}
+#menub{position:fixed;inset:0;z-index:15}#menub[hidden],#deshacer[hidden]{display:none}
+.velo{position:absolute;inset:0;background:rgba(40,20,32,.45)}
+.bhoja{position:absolute;left:0;right:0;bottom:0;max-width:480px;max-height:88%;overflow-y:auto;overscroll-behavior:contain;margin:0 auto;background:#fff;border-radius:28px 28px 0 0;padding:22px 18px calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;gap:9px}
+.bhoja h1{font-size:21px}.bhoja>.m{font-size:13.5px;margin:-6px 0 6px}
+.bop{flex:none;display:flex;gap:12px;align-items:center;width:100%;border:1px solid #efe3e9;border-radius:18px;padding:13px 14px;text-align:left}.bop:active{background:#fdf5f8}
+.bop i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:18px;background:#fdeef5}
+.bop b{display:block;font-size:15.5px;font-weight:600}.bop span span{display:block;font-size:13px;color:#75676e;line-height:1.35;margin-top:2px}
+.bcan{flex:none;text-align:center;font-weight:600;color:#6e666b;padding:13px;font-size:15px}
+#deshacer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);width:calc(100% - 32px);max-width:448px;z-index:21;background:var(--tx);color:#fff;border-radius:18px;padding:6px 6px 6px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;box-shadow:0 10px 28px rgba(30,20,26,.3)}
+#deshacer button{flex:none;color:#ff9ac8;font-weight:700;padding:11px 14px}

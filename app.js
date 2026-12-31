@@ -126,7 +126,7 @@ function completar(d) {
   // apartado de dinero que se administra: solo para quien ya tenía el monedero de su emprendimiento original
   if (d.auto === undefined && d.monederos.some(w => w.id === 'trainer')) d.auto = {persona: '', semanal: 0, cuota: 0, gas: 0, movs: []};
   if (d.dolares && !d.dolares.sumas) d.dolares.sumas = [];
-  const prestados = new Set(d.compras.filter(c => c.persona).flatMap(c => [...Object.values(c.pagos), ...Object.values(c.cobros)]));
+  const prestados = new Set(d.compras.filter(c => c.persona).flatMap(c => [...Object.entries(c.pagos).filter(([k]) => !(c.sinCobro || {})[k]).map(([, id]) => id), ...Object.values(c.cobros)]));
   d.movimientos.forEach(x => { if (prestados.has(x.id)) x.ajeno = true; });
   // en los pagos semanales compartidos el dinero de la otra persona sí sale y entra del monedero
   const compartidos = new Set(d.semanales.flatMap(w => [...Object.values(w.pagos).flat(), ...Object.values(w.cobros)]));
@@ -151,7 +151,7 @@ function guardar(sinAvisos) {
   if (bloqueado) { aviso('No se pudo guardar en este navegador'); return; }
   try { localStorage.setItem(KEY, JSON.stringify(D)); }
   catch (e) { aviso('No se pudo guardar. Revisa el espacio del celular'); }
-  if (!sinAvisos) pedirSincro();
+  if (!sinAvisos) { olvidarDeshacer(); pedirSincro(); }
 }
 let tAviso;
 function aviso(t) { const a = $('#aviso'); a.textContent = t; a.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => a.hidden = true, 3200); }
@@ -196,6 +196,8 @@ function porcentajes(vals) {
   return base;
 }
 const pagoDe = (f, m) => D.movimientos.find(x => x.id === f.pagos[m]);
+// pago fijo que ella quitó solo de ese mes
+const saltado = (f, m) => !!(f.saltos || {})[m] && !pagoDe(f, m);
 function mesesHasta(fecha) {
   const a = new Date(), [y, m] = fecha.split('-').map(Number);
   return Math.max(1, (y - a.getFullYear()) * 12 + (m - 1 - a.getMonth()));
@@ -246,6 +248,7 @@ const ICON = {
   cesta: '<path d="M3 10h18l-2 10H5z"/><path d="M8 10l4-6 4 6M9.5 14v3M14.5 14v3"/>',
   llama: '<path d="M12 21a6 6 0 006-6c0-4.2-3.2-6.2-4-10-2 1.8-3 4-3 6.2-1-.9-1.5-2-1.6-3.2C7.5 10 6 12.5 6 15a6 6 0 006 6z"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  basura: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
   persona: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0114 0"/>',
   banco: '<path d="M3 9l9-5 9 5M5 9.5v8M19 9.5v8M9.7 9.5v8M14.3 9.5v8M3 20h18"/>',
   lapiz: '<path d="M4 20l1.2-4.2L16 5l3 3L8.2 18.8z"/><path d="M14 7l3 3"/>',
@@ -372,7 +375,7 @@ function vInicio() {
 // todo lo que está por pagar, cobrar o guardar, en una sola lista
 function pendientesInicio() {
   const l = [], prox = moverMes(mesDe(hoy()), 1);
-  const pend = [...D.fijos.filter(f => !pagoDe(f, mesDe(hoy()))), ...semPendientes()];
+  const pend = [...D.fijos.filter(f => !pagoDe(f, mesDe(hoy())) && !saltado(f, mesDe(hoy()))), ...semPendientes()];
   if (pend.length) l.push({e: 'pin', t: `${pend.length} por pagar`, s: 'Pagos fijos y semanales', n: plata(suma(pend)), k: 'tab', v: 'pagos'});
   const actual = sumaPD(delResumen(mesDe(hoy()), pagada).filter(q => !pagada(q))), sig = sumaPD(todasCuotas().filter(q => q.mes === prox && !pagada(q)));
   if (hayPD(actual) || hayPD(sig)) l.push({e: 'tarjeta', t: 'Tarjetas', s: hayPD(actual) ? 'Resumen de este mes' : 'Resumen del próximo mes', n: textoPD(hayPD(actual) ? actual : sig), k: 'vertarjetas', v: hayPD(actual) ? mesDe(hoy()) : prox});
@@ -398,14 +401,14 @@ function gruposDia() {
   const hora = (D.avisos || AVISOS_INI).hora, [me, mn] = momento(hora);
   poner(me, mn, hora, D.fijos.map(f => {
     const p = pagoDe(f, m), fecha = fechaFijo(f, m);
-    if (p ? p.fecha !== h : fecha > h) return null;
-    return {ob: objeto(f.nombre, '📌'), t: f.nombre + (p || fecha < h ? '' : ' vence hoy'), s: plata(p ? p.monto : f.monto), chip: p ? 'Pagado' : vto(fecha) || 'Pago fijo', col: p ? 'v' : fecha < h ? 'r' : 'f', hecho: !!p, fecha, v: `fijo|${f.id}`};
+    if (p ? p.fecha !== h : fecha > h || saltado(f, m)) return null;
+    return {ob: objeto(f.nombre, '📌'), t: f.nombre + (p || fecha < h ? '' : ' vence hoy'), s: plata(p ? p.monto : f.monto), chip: p ? 'Pagado' : vto(fecha) || 'Pago fijo', col: p ? 'v' : fecha < h ? 'r' : 'f', hecho: !!p, fecha, v: `fijo|${f.id}`, del: `fijo|${f.id}|${m}`};
   }).filter(Boolean).sort((a, b) => a.hecho - b.hecho || a.fecha.localeCompare(b.fecha)));
   const cuotas = todasCuotas(), tarj = [];
   D.tarjetas.forEach(t => {
     [m, moverMes(m, 1)].forEach(mm => {
       const f = vencDe(t, mm), debe = f && diasHasta(f) <= DIAS_AVISO ? sumaPD(delResumen(mm, pagada).filter(q => q.c.tarjeta === t.id && !pagada(q))) : {p: 0, u: 0};
-      if (hayPD(debe)) tarj.push({ob: '🛍️', t: `${t.nombre} ${f < h ? 'venció' : 'vence'} ${cuando(diasHasta(f))}`, s: textoPD(debe), chip: 'Tarjeta', col: f < h ? 'r' : 'l', fecha: f, v: `tarj|${t.id}|${mm}`});
+      if (hayPD(debe)) tarj.push({ob: '🛍️', t: `${t.nombre} ${f < h ? 'venció' : 'vence'} ${cuando(diasHasta(f))}`, s: textoPD(debe), chip: 'Tarjeta', col: f < h ? 'r' : 'l', fecha: f, v: `tarj|${t.id}|${mm}`, del: `resumen|${t.id}|${mm}`});
     });
     const hechas = cuotas.filter(q => q.c.tarjeta === t.id && (pagada(q) || {}).fecha === h);
     if (hechas.length) tarj.push({ob: '🛍️', t: t.nombre, s: textoPD(sumaPD(hechas)), chip: 'Pagado', col: 'v', hecho: true, fecha: '9', v: `vertarj|${hechas[0].mes}`});
@@ -414,15 +417,16 @@ function gruposDia() {
   poner('🗓️', 'SEMANAL', '', D.semanales.flatMap(w => fechasSem(w, sumarDias(h, 1)).map(f => {
     const pago = (w.pagos[f] || []).map(movPor).find(Boolean);
     if (pago && pago.fecha !== h) return null;
-    return {ob: objeto(w.nombre, '🗓️'), t: `${w.nombre}${pago || f < h ? '' : ' es ' + cuando(diasHasta(f))}`, s: plata(w.monto), chip: pago ? 'Pagado' : vto(f) || 'Pago semanal', col: pago ? 'v' : f < h ? 'r' : 'a', hecho: !!pago, v: `sempagar|${w.id}|${f}`};
+    return {ob: objeto(w.nombre, '🗓️'), t: `${w.nombre}${pago || f < h ? '' : ' es ' + cuando(diasHasta(f))}`, s: plata(w.monto), chip: pago ? 'Pagado' : vto(f) || 'Pago semanal', col: pago ? 'v' : f < h ? 'r' : 'a', hecho: !!pago, v: `sempagar|${w.id}|${f}`, del: `sem|${w.id}|${f}`};
   })).filter(Boolean));
-  poner('🤝', 'TE DEBEN', '', porVencer().map(x => ({ob: '💸', t: x.quien, s: `${x.usd ? dolar(x.monto) : plata(x.monto)} · ${x.detalle}`, chip: `${x.fecha < h ? 'Venció' : 'Vence'} ${cuando(diasHasta(x.fecha))}`, col: x.fecha < h ? 'r' : 'v', v: `${x.accion}|${x.v}`})));
+  poner('🤝', 'TE DEBEN', '', porVencer().map(x => ({ob: '💸', t: x.quien, s: `${x.usd ? dolar(x.monto) : plata(x.monto)} · ${x.detalle}`, chip: `${x.fecha < h ? 'Venció' : 'Vence'} ${cuando(diasHasta(x.fecha))}`, col: x.fecha < h ? 'r' : 'v', v: `${x.accion}|${x.v}`, del: DEL[x.accion] ? `${DEL[x.accion]}|${x.v}` : ''})));
   const n = D.movimientos.filter(x => x.fecha === h && x.tipo === 'gasto').length, ya = D.cierre === h;
   poner('🌙', 'CIERRE DEL DÍA', HORA_CIERRE, [{ob: '📝', t: ya ? 'Gastos de hoy anotados' : '¿Anotaste los gastos de hoy?', s: n ? `Hoy anotaste ${n}` : ya ? 'Día sin gastos' : 'Toca para anotar', chip: ya ? 'Listo' : '1 minuto', col: ya ? 'v' : 'a', hecho: ya, cierre: true, v: 'cierre', w: 'anotar'}]);
   return grupos;
 }
 const pendientesDia = () => gruposDia().flatMap(g => g.items.map(x => ({...x, g}))).filter(x => !x.hecho);
-const filaDia = x => `<div class="di"><button class="dt" data-a="diaves" data-v="${esc(x.w || x.v)}"><span class="ob">${x.ob}</span><span class="dx"><span class="tt${x.hecho ? ' dn' : ''}">${esc(x.t)}</span><span class="ds"><span>${esc(x.s)}</span><span class="dc ${x.col}">${esc(x.chip)}</span></span></span></button><button class="dk${x.hecho ? ' ok' : ''}" data-a="diaves" data-v="${esc(x.v)}" aria-label="${x.hecho ? 'Hecho' : 'Marcar'}: ${esc(x.t)}">${x.hecho ? ico('check', 16) : ''}</button></div>`;
+const papelera = (v, t) => `<button class="pap" data-a="borra" data-v="${esc(v)}" aria-label="Borrar: ${esc(t)}">${ico('basura', 17)}</button>`;
+const filaDia = x => `<div class="di"><button class="dt" data-a="diaves" data-v="${esc(x.w || x.v)}"><span class="ob">${x.ob}</span><span class="dx"><span class="tt${x.hecho ? ' dn' : ''}">${esc(x.t)}</span><span class="ds"><span>${esc(x.s)}</span><span class="dc ${x.col}">${esc(x.chip)}</span></span></span></button>${x.hecho || !x.del ? '' : papelera(x.del, x.t)}<button class="dk${x.hecho ? ' ok' : ''}" data-a="diaves" data-v="${esc(x.v)}" aria-label="${x.hecho ? 'Hecho' : 'Marcar'}: ${esc(x.t)}">${x.hecho ? ico('check', 16) : ''}</button></div>`;
 const vidrio = (e, n, hora, dentro, ir = '') => `<section class="vid${ir ? ' ahora' : ''}"><${ir ? 'button data-a="dia" aria-label="Abrir Mi día"' : 'div'} class="vh"><span class="ve">${e}</span><b>${n}</b><span class="vt">${hora}</span></${ir ? 'button' : 'div'}><div class="vi">${dentro}</div></section>`;
 
 // en Inicio va una sola cosa: la que toca ahora. A la noche, primero el cierre del día
@@ -444,7 +448,7 @@ function diaToque(v) {
   if (a === 'tarj') { ui.mesT = r[1]; return pagarResumen(r[0]); }
   if (a === 'vertarj') return globales.vertarjetas(resto);
   if (a === 'anotar') return anotar('gasto');
-  if (a === 'cierre') { D.cierre = D.cierre === hoy() ? '' : hoy(); guardar(true); pintar(); return D.cierre ? aviso('Día cerrado 🌙') : undefined; }
+  if (a === 'cierre') { D.cierre = D.cierre === hoy() ? '' : hoy(); olvidarDeshacer(); guardar(true); pintar(); return D.cierre ? aviso('Día cerrado 🌙') : undefined; }
   if (globales[a]) globales[a](resto);
 }
 
@@ -478,7 +482,7 @@ function vMovs() {
   return `${titulo('Historial')}${barraMes()}
   <div class="chips"><button class="chip ${ui.mon ? '' : 'sel'}" data-a="filtro" data-v="${esc(ui.mon)}">Todos</button>${D.monederos.map(w => `<button class="chip ${ui.mon === w.id ? 'sel' : ''}" data-a="filtro" data-v="${esc(w.id)}">${esc(w.nombre)}</button>`).join('')}</div>
   <div class="dos totales"><div><span class="m">Entró</span><b class="verde">${vista(totalTipo(propios, 'ingreso'))}</b></div><div><span class="m">Gastaste</span><b>${vista(totalTipo(propios, 'gasto') + totalTipo(propios, 'ahorro'))}</b></div></div>
-  ${l.length ? dias.map(f => `<div class="dia">${diaTitulo(f)}</div><div class="g caja col">${l.filter(x => x.fecha === f).map(x => filaMov(x, false)).join('')}</div>`).join('') + '<div class="m nota">Toca un movimiento para corregirlo o borrarlo</div>' : vacio('corazon', 'No hay movimientos en este mes')}`;
+  ${l.length ? dias.map(f => `<div class="dia">${diaTitulo(f)}</div><div class="g caja col">${l.filter(x => x.fecha === f).map(x => `<div class="filap">${filaMov(x, false)}${papelera('mov|' + x.id, x.nota || cat(x.cat).nombre)}</div>`).join('')}</div>`).join('') + '<div class="m nota">Toca un movimiento para corregirlo</div>' : vacio('corazon', 'No hay movimientos en este mes')}`;
 }
 
 const COLORES_M = ['#2f8fc0', '#e8743b', '#1f9d63', '#d81b72', '#c08a14', '#0f8b8d', '#7a5bd6'];
@@ -498,7 +502,7 @@ function vMetas() {
 }
 
 function vPagos() {
-  const m = ui.mes, fs = D.fijos.slice().sort((a, b) => a.dia - b.dia);
+  const m = ui.mes, fs = D.fijos.filter(f => !saltado(f, m)).sort((a, b) => a.dia - b.dia);
   const falta = suma(fs.filter(f => !pagoDe(f, m))), pagados = fs.filter(f => pagoDe(f, m)).length;
   const pend = tipo => D.deudas.filter(d => d.tipo === tipo && d.monto > suma(d.pagos));
   const totD = tipo => suma(pend(tipo), d => d.monto - suma(d.pagos));
@@ -629,9 +633,9 @@ const diasHasta = f => Math.round((new Date(f + 'T12:00') - new Date(hoy() + 'T1
 const cuando = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : n > 1 ? `en ${n} días` : n === -1 ? 'ayer' : `hace ${-n} días`;
 // todo lo que te deben, con su fecha; los semanales hasta la fecha indicada
 function teDeben(hastaSem) {
-  const deTarjeta = todasCuotas().filter(q => q.c.persona && !cobrada(q)).map(q => ({quien: q.c.persona, detalle: q.c.desc, monto: q.monto, usd: esUsdC(q.c), fecha: vencDe(tarjeta(q.c.tarjeta), q.mes), origen: tarjeta(q.c.tarjeta).nombre, accion: 'cobrarcuota', v: `${q.c.id}|${q.k}`}));
+  const deTarjeta = todasCuotas().filter(q => q.per && !cobrada(q)).map(q => ({quien: q.per, detalle: q.c.desc, monto: q.monto, usd: esUsdC(q.c), fecha: vencDe(tarjeta(q.c.tarjeta), q.mes), origen: tarjeta(q.c.tarjeta).nombre, accion: 'cobrarcuota', v: `${q.c.id}|${q.k}`}));
   const sueltas = D.deudas.filter(d => d.tipo === 'medeben' && d.monto > suma(d.pagos)).map(d => ({quien: d.nombre, detalle: 'Anotado en Me deben', monto: d.monto - suma(d.pagos), fecha: d.fecha, origen: 'Deuda', accion: 'saldar', v: d.id}));
-  const deSemana = D.semanales.filter(w => w.persona).flatMap(w => fechasSem(w, hastaSem).filter(f => !semCobrado(w, f)).map(f => ({quien: w.persona, detalle: 'Su parte', monto: w.parte, fecha: f, origen: w.nombre, accion: 'semcobrar', v: `${w.id}|${f}`})));
+  const deSemana = D.semanales.filter(w => w.persona).flatMap(w => fechasSem(w, hastaSem).filter(f => !semCobrado(w, f) && conQuien(w, f)).map(f => ({quien: w.persona, detalle: 'Su parte', monto: w.parte, fecha: f, origen: w.nombre, accion: 'semcobrar', v: `${w.id}|${f}`})));
   const deCredito = D.creditos.filter(c => cuotaActual(c)).flatMap(c => { const k = cuotaActual(c); return c.aportes.map((p, i) => ({quien: p.persona, detalle: `Cuota ${k} de ${c.total}`, monto: p.monto - recibido(c, k, p), fecha: vencCred(c, k), origen: c.nombre, accion: 'credaporte', v: `${c.id}|${i}`})).filter(x => x.monto > 0); });
   return [...deTarjeta, ...sueltas, ...deSemana, ...deCredito];
 }
@@ -664,7 +668,9 @@ const sumarDias = (f, n) => { const d = new Date(f + 'T12:00'); d.setDate(d.getD
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const diaDe = f => DIAS[new Date(f + 'T12:00').getDay()];
 // fechas de pago desde la primera hasta la fecha indicada
-function fechasSem(w, hasta) { const l = []; for (let f = w.desde; f <= hasta; f = sumarDias(f, 7)) l.push(f); return l; }
+function fechasSem(w, hasta) { const l = []; for (let f = w.desde; f <= hasta; f = sumarDias(f, 7)) if (!(w.saltos || {})[f]) l.push(f); return l; }
+// quién comparte ese pago: nadie si ella eligió no cobrar esa fecha
+const conQuien = (w, f) => (w.sinCobro || {})[f] ? '' : w.persona;
 const finDeMes = m => sumarDias(moverMes(m, 1) + '-01', -1);
 const movPor = id => D.movimientos.find(x => x.id === id);
 const semPagado = (w, f) => (w.pagos[f] || []).some(movPor);
@@ -673,7 +679,7 @@ const semPendientes = () => D.semanales.flatMap(w => fechasSem(w, sumarDias(hoy(
 
 function vSemanales(m) {
   const filas = D.semanales.map(w => `<div class="g caja col"><button class="r" data-a="semanal" data-v="${esc(w.id)}"><span><b>${esc(w.nombre)}</b> <span class="m">cada ${diaDe(w.desde)} · ${plata(w.monto)}${w.persona ? ' · con ' + esc(w.persona) : ''}</span></span>${flecha()}</button>
-    ${fechasSem(w, m === mesDe(hoy()) && sumarDias(hoy(), 7) > finDeMes(m) ? sumarDias(hoy(), 7) : finDeMes(m)).filter(f => mesDe(f) === m || (m === mesDe(hoy()) && f > finDeMes(m))).map(f => { const p = semPagado(w, f), c = semCobrado(w, f); return `<div class="fila"><span class="txt"><span>${fechaCorta(f)}</span>${w.persona ? `<span class="m">Tuyo ${plata(w.monto - w.parte)} · ${esc(w.persona)} ${plata(w.parte)}</span>` : ''}</span><button class="g mini ${p ? 'listo' : ''}" data-a="sempagar" data-v="${esc(w.id)}|${f}">${p ? 'Pagado' : 'Pagar'}</button>${w.persona ? `<button class="g mini ${c ? 'listo' : ''}" data-a="semcobrar" data-v="${esc(w.id)}|${f}">${c ? '✓ ' + esc(w.persona) : 'Cobrar'}</button>` : ''}</div>`; }).join('') || '<div class="m">No hay pagos este mes</div>'}</div>`).join('');
+    ${fechasSem(w, m === mesDe(hoy()) && sumarDias(hoy(), 7) > finDeMes(m) ? sumarDias(hoy(), 7) : finDeMes(m)).filter(f => mesDe(f) === m || (m === mesDe(hoy()) && f > finDeMes(m))).map(f => { const p = semPagado(w, f), c = semCobrado(w, f); return `<div class="fila"><span class="txt"><span>${fechaCorta(f)}</span>${w.persona ? `<span class="m">${conQuien(w, f) ? `Tuyo ${plata(w.monto - w.parte)} · ${esc(w.persona)} ${plata(w.parte)}` : `Todo tuyo ${plata(w.monto)}`}</span>` : ''}</span><button class="g mini ${p ? 'listo' : ''}" data-a="sempagar" data-v="${esc(w.id)}|${f}">${p ? 'Pagado' : 'Pagar'}</button>${conQuien(w, f) ? `<button class="g mini ${c ? 'listo' : ''}" data-a="semcobrar" data-v="${esc(w.id)}|${f}">${c ? '✓ ' + esc(w.persona) : 'Cobrar'}</button>` : ''}</div>`; }).join('') || '<div class="m">No hay pagos este mes</div>'}</div>`).join('');
   return `<h2>Pagos semanales</h2>${filas}<button class="g btn mini" data-a="semanal">+ Agregar pago semanal</button>`;
 }
 function editarSemanal(id) {
@@ -697,7 +703,7 @@ const elegirMon = et => enPesos().length > 1 ? `<label>${et}<select name="mon">$
 function sempagar(v) {
   const [id, f] = v.split('|'), w = D.semanales.find(w => w.id === id);
   if (semPagado(w, f)) return anotar('gasto', w.pagos[f].find(movPor));
-  const parte = w.persona ? w.parte : 0;
+  const parte = conQuien(w, f) ? w.parte : 0;
   formulario(`Pagar a ${esc(w.nombre)}`, `<div class="m">${fechaCorta(f)}${parte ? ` · también salen ${plata(parte)} de ${esc(w.persona)} hasta que te pague` : ''}</div>` +
     dinero(parte ? 'Tu parte' : 'Monto', 'monto', w.monto - parte) + elegirMon('Sale de'),
     d => {
@@ -705,7 +711,7 @@ function sempagar(v) {
       if (!propia && !parte) return aviso('Escribe el monto');
       w.pagos[f] = [[propia, false], [parte, true]].filter(([n]) => n).map(([n, ajeno], i) => { const mid = uid(); D.movimientos.push({id: mid, ajeno, caja: ajeno, creado: Date.now() + i, tipo: 'gasto', monto: n, mon: d.mon, cat: w.cat, fecha, nota: `${w.nombre}${ajeno ? ' · parte de ' + w.persona : ''}`}); return mid; });
       listo('Pago registrado');
-    }, null, 'Pagar');
+    }, `sem|${v}`, 'Pagar');
 }
 function semcobrar(v) {
   const [id, f] = v.split('|'), w = D.semanales.find(w => w.id === id);
@@ -715,7 +721,7 @@ function semcobrar(v) {
       if (!num(d.monto)) return aviso('Escribe el monto');
       const mid = uid(); D.movimientos.push({id: mid, ajeno: true, caja: true, creado: Date.now(), tipo: 'ingreso', monto: num(d.monto), mon: d.mon, cat: categoriaFija('cobrotarjeta', 'ingreso', 'Cobro a otros', '🤝', '#8ff0cf'), fecha: hoy(), nota: `${w.persona} · ${w.nombre}`});
       w.cobros[f] = mid; listo('Cobro registrado');
-    }, null, 'Cobrar');
+    }, `semcobro|${v}`, 'Cobrar');
 }
 
 /* ---------- créditos que cubren otras personas ---------- */
@@ -807,9 +813,10 @@ const valorCuota = (c, k) => {
 // lo que se repite se arma mes a mes hasta el mes que viene (o el que estés mirando), o hasta que la des de baja
 const horizonte = () => { const p = moverMes(mesDe(hoy()), 1); return ui.mesT && ui.mesT > p ? ui.mesT : p; };
 const cuotasDe = c => {
-  if (!c.repite) return Array.from({length: c.cuotas - c.desde + 1}, (_, i) => { const k = c.desde + i; return {c, k, mes: moverMes(c.primer, i), monto: valorCuota(c, k)}; });
+  const per = k => (c.sinCobro || {})[k] ? '' : c.persona;
+  if (!c.repite) return Array.from({length: c.cuotas - c.desde + 1}, (_, i) => { const k = c.desde + i; return {c, k, per: per(k), mes: moverMes(c.primer, i), monto: valorCuota(c, k)}; });
   const fin = c.hasta && c.hasta < horizonte() ? c.hasta : horizonte(), l = [];
-  for (let m = c.primer, k = 1; m <= fin && k <= 600; m = moverMes(m, 1), k++) l.push({c, k, mes: m, monto: c.total});
+  for (let m = c.primer, k = 1; m <= fin && k <= 600; m = moverMes(m, 1), k++) l.push({c, k, per: per(k), mes: m, monto: c.total});
   return l;
 };
 const detalleCuota = q => q.c.repite ? 'Todos los meses' : `Cuota ${q.k} de ${q.c.cuotas}`;
@@ -834,14 +841,14 @@ const totPD = (t, clase = '') => `${t.p || !t.u ? `<b class="${clase}">${plata(t
 function vTarjetas() {
   const m = ui.mesT, porPersona = ui.vistaT === 'persona';
   const todas = delResumen(m, pagada), pend = todas.filter(q => !pagada(q));
-  const mias = sumaPD(pend.filter(q => !q.c.persona)), prest = sumaPD(pend.filter(q => q.c.persona)), todo = sumaPD(pend);
+  const mias = sumaPD(pend.filter(q => !q.per)), prest = sumaPD(pend.filter(q => q.per)), todo = sumaPD(pend);
   const linea = (q, hecho, accion, etiqueta, detalle) => `<div class="fila"><button class="txt" data-a="compra" data-v="${esc(q.c.id)}"><span>${esc(q.c.desc)}</span><span class="m ${!hecho && q.mes < mesDe(hoy()) ? 'rojo' : ''}">${detalleCuota(q)} · ${esc(detalle)}${q.mes !== m ? ' · atrasada de ' + nombreMes(q.mes).toLowerCase() : ''}</span></button><b class="num">${esUsdC(q.c) ? dolar(q.monto) : plata(hecho ? hecho.monto : q.monto)}</b><button class="g mini ${hecho ? 'listo' : ''}" data-a="${accion}" data-v="${esc(q.c.id)}|${q.k}"${hecho ? ' aria-label="Hecho"' : ''}>${hecho ? ico('check', 15) : etiqueta}</button></div>`;
   let cuerpo = '';
   if (!porPersona) {
     cuerpo = D.tarjetas.map(t => {
       const l = todas.filter(q => q.c.tarjeta === t.id), falta = l.filter(q => !pagada(q));
-      const fila = q => linea(q, pagada(q), 'pagarcuota', 'Pagar', q.c.persona ? 'de ' + q.c.persona : 'mía');
-      const propias = l.filter(q => !q.c.persona), ajenas = l.filter(q => q.c.persona), faltaP = propias.filter(q => !pagada(q)), abierta = ui.abiertaT === t.id;
+      const fila = q => linea(q, pagada(q), 'pagarcuota', 'Pagar', q.per ? 'de ' + q.per : 'mía');
+      const propias = l.filter(q => !q.per), ajenas = l.filter(q => q.per), faltaP = propias.filter(q => !pagada(q)), abierta = ui.abiertaT === t.id;
       // lo tuyo en un solo total, para saber cuánto es tuyo de esa tarjeta
       const tuyo = propias.length > 1 ? `<button class="mio" data-a="mios" data-v="${esc(t.id)}"><span class="txt"><b>${propias.length} compras</b><span class="m">toca para ver el detalle</span></span><b class="num">${faltaP.length ? textoPD(sumaPD(faltaP)) : 'Pagado'}</b><span class="chev">${ico(abierta ? 'abajo' : 'der', 17)}</span></button>${abierta ? propias.map(fila).join('') : ''}` : propias.map(fila).join('');
       // lo tuyo en fucsia y lo que te deben en verde, cada uno en su recuadro
@@ -854,8 +861,8 @@ function vTarjetas() {
   } else {
     const personas = [...new Set(D.compras.filter(c => c.persona).map(c => c.persona))].sort((a, b) => a.localeCompare(b));
     cuerpo = personas.map(p => {
-      const l = delResumen(m, cobrada).filter(q => q.c.persona === p), falta = l.filter(q => !cobrada(q));
-      const total = sumaPD(todasCuotas().filter(q => q.c.persona === p && !cobrada(q)));
+      const l = delResumen(m, cobrada).filter(q => q.per === p), falta = l.filter(q => !cobrada(q));
+      const total = sumaPD(todasCuotas().filter(q => q.per === p && !cobrada(q)));
       if (!l.length && !hayPD(total)) return '';
       return `<div class="g caja col"><div class="r"><span class="tnom">${avatar(p)}<b>${esc(p)}</b></span><span class="tot">${falta.length ? `${totPD(sumaPD(falta), 'verde')}<span class="m">te debe</span>` : l.length ? '<b class="verde">Al día</b>' : '<span class="m">Nada este mes</span>'}</span></div>
       <div class="m">En total le falta pagarte ${textoPD(total)}</div>
@@ -973,7 +980,7 @@ function registrarCuotas(lista, cobro) {
     ${monUsd.length ? `<div id="usddolares" class="col" hidden><label>${cobro ? 'Entra en' : 'Sale de'}<select name="monu">${opciones(monUsd, monUsd[0].id)}</select></label></div>` : ''}</div>` : '';
   formulario(cobro ? 'Registrar cobro' : 'Pagar tarjeta',
     `<div class="g caja">${lista.map(q => `<div class="r"><span>${esc(q.c.desc)} <span class="m">${cortaCuota(q)}</span></span><b>${montoC(q.c, q.monto)}</b></div>`).join('')}</div>
-    ${!cobro && lista.some(q => q.c.persona) ? `<div class="m">Tuyo ${textoPD(sumaPD(lista.filter(q => !q.c.persona)))} · De otros ${textoPD(sumaPD(lista.filter(q => q.c.persona)))} (no toca tu saldo)</div>` : ''}${cobro ? '<div class="m">Es dinero de otra persona: no cambia tu saldo ni tus ingresos</div>' : ''}
+    ${!cobro && lista.some(q => q.per) ? `<div class="m">Tuyo ${textoPD(sumaPD(lista.filter(q => !q.per)))} · De otros ${textoPD(sumaPD(lista.filter(q => q.per)))} (no toca tu saldo)</div>` : ''}${cobro ? '<div class="m">Es dinero de otra persona: no cambia tu saldo ni tus ingresos</div>' : ''}
     ${uno ? dinero('Monto', 'monto', total.p) : ''}${bloquePesos}${bloqueUsd}${campo('Fecha', 'fecha', hoy(), 'type="date" required')}`,
     v => {
       if (!v.fecha || (uno && !num(v.monto))) return aviso('Completa el monto y la fecha');
@@ -983,14 +990,14 @@ function registrarCuotas(lista, cobro) {
       lista.forEach((q, i) => {
         const mid = uid(), usd = esUsdC(q.c);
         const cid = cobro ? categoriaFija('cobrotarjeta', 'ingreso', 'Cobro tarjeta', '🤝', '#8ff0cf')
-          : q.c.persona || !D.categorias.some(k => k.id === q.c.cat) ? categoriaFija('prestada', 'gasto', 'Tarjeta prestada', '💳', '#7cc4ff') : q.c.cat;
+          : q.per || !D.categorias.some(k => k.id === q.c.cat) ? categoriaFija('prestada', 'gasto', 'Tarjeta prestada', '💳', '#7cc4ff') : q.c.cat;
         const monto = !usd ? (uno ? num(v.monto) : q.monto) : enDolares ? q.monto : Math.round(q.monto * cotiz);
-        D.movimientos.push({id: mid, ajeno: cobro || !!q.c.persona, creado: Date.now() + i, tipo: cobro ? 'ingreso' : 'gasto', monto, mon: usd && enDolares ? v.monu : v.mon, cat: cid, fecha: v.fecha,
-          nota: `${cobro ? q.c.persona + ' · ' : ''}${tarjeta(q.c.tarjeta).nombre} · ${q.c.desc} ${cortaCuota(q)}${usd && !enDolares ? ` · ${dolar(q.monto)} a ${pesos(cotiz)}` : ''}`});
+        D.movimientos.push({id: mid, ajeno: cobro || !!q.per, creado: Date.now() + i, tipo: cobro ? 'ingreso' : 'gasto', monto, mon: usd && enDolares ? v.monu : v.mon, cat: cid, fecha: v.fecha,
+          nota: `${cobro ? q.per + ' · ' : ''}${tarjeta(q.c.tarjeta).nombre} · ${q.c.desc} ${cortaCuota(q)}${usd && !enDolares ? ` · ${dolar(q.monto)} a ${pesos(cotiz)}` : ''}`});
         (cobro ? q.c.cobros : q.c.pagos)[q.k] = mid;
       });
       listo(cobro ? 'Cobro registrado' : 'Pago registrado');
-    }, null, `${cobro ? 'Registrar cobro' : 'Marcar como pagado'}${uno ? '' : ' ' + textoPD(total)}`);
+    }, lista.length > 1 ? null : `${cobro ? 'cuotacobro' : 'compra'}|${lista[0].c.id}|${lista[0].k}`, `${cobro ? 'Registrar cobro' : 'Marcar como pagado'}${uno ? '' : ' ' + textoPD(total)}`);
   previaPago();
 }
 // cuánto son en pesos los dólares de la tarjeta
@@ -1008,7 +1015,7 @@ function cuotaToque(v, cobro) {
   registrarCuotas([q], cobro);
 }
 const pagarResumen = t => registrarCuotas(delResumen(ui.mesT, pagada).filter(q => q.c.tarjeta === t && !pagada(q)), false);
-const cobrarPersona = p => registrarCuotas(delResumen(ui.mesT, cobrada).filter(q => q.c.persona === p && !cobrada(q)), true);
+const cobrarPersona = p => registrarCuotas(delResumen(ui.mesT, cobrada).filter(q => q.per === p && !cobrada(q)), true);
 
 function editarTarjeta(id) {
   const t = D.tarjetas.find(t => t.id === id) || {nombre: '', color: COLORES_T[D.tarjetas.length % COLORES_T.length]};
@@ -1201,6 +1208,101 @@ function guiaTema(i) {
   <button class="gtodos" data-a="guiaindice">Ver todos los temas</button>`, guiaAcc);
   $('#hoja').classList.add('guia');
 }
+/* ---------- borrar: qué se borra, qué pasa con la plata y Deshacer ---------- */
+function quitarMov(id) {
+  D.movimientos = D.movimientos.filter(m => m.id !== id);
+  D.fijos.forEach(f => Object.keys(f.pagos).forEach(k => { if (f.pagos[k] === id) delete f.pagos[k]; }));
+  D.deudas.forEach(d => d.pagos = d.pagos.filter(p => p.mov !== id));
+  D.compras.forEach(c => [c.pagos, c.cobros].forEach(o => Object.keys(o).forEach(k => { if (o[k] === id) delete o[k]; })));
+  D.semanales.forEach(w => { Object.keys(w.cobros).forEach(k => { if (w.cobros[k] === id) delete w.cobros[k]; }); Object.keys(w.pagos).forEach(k => { w.pagos[k] = w.pagos[k].filter(m => m !== id); if (!w.pagos[k].length) delete w.pagos[k]; }); });
+}
+let vuelta = null, tVuelta;
+function capa(id) { let e = document.getElementById(id); if (!e) { e = document.createElement('div'); e.id = id; e.hidden = true; document.body.appendChild(e); } return e; }
+function olvidarDeshacer() { vuelta = null; clearTimeout(tVuelta); const e = document.getElementById('deshacer'); if (e) e.hidden = true; }
+function conDeshacer(texto, fn) {
+  const antes = JSON.stringify(D);
+  fn(); listo(); vuelta = antes;
+  const e = capa('deshacer'); e.setAttribute('role', 'status');
+  e.innerHTML = `<span>${esc(texto)}</span><button data-a="deshacer">Deshacer</button>`; e.hidden = false;
+  clearTimeout(tVuelta); tVuelta = setTimeout(olvidarDeshacer, 10000);
+}
+function deshacerBorrado() {
+  if (!vuelta) return;
+  D = {...JSON.parse(vuelta), dispositivo: D.dispositivo, push: D.push, sincro: D.sincro};
+  cerrarMenu(); listo('Listo, quedó como antes');
+}
+let menuB = [];
+function cerrarMenu() { const e = document.getElementById('menub'); if (e) { e.hidden = true; e.innerHTML = ''; } menuB = []; }
+function menuBorrar(titulo, sub, ops) {
+  menuB = ops;
+  const e = capa('menub');
+  e.innerHTML = `<div class="velo" data-a="bno"></div><div class="bhoja" role="dialog" aria-modal="true" aria-label="${esc(titulo)}"><h1>${esc(titulo)}</h1><div class="m">${esc(sub)}</div>${ops.map((o, i) => `<button class="bop" data-a="bop" data-v="${i}"><i>${o.e}</i><span><b>${esc(o.b)}</b><span>${esc(o.s)}</span></span></button>`).join('')}<button class="bcan" data-a="bno">Cancelar</button></div>`;
+  e.hidden = false;
+}
+// qué papelera le toca a cada cobro (los créditos se manejan desde Tarjetas)
+const DEL = {semcobrar: 'semcobro', cobrarcuota: 'cuotacobro', saldar: 'deuda'};
+// lo que ella adelantó por alguien que ya no se lo va a pagar pasa a ser gasto suyo
+function volverPropio(x, categoria) { if (!x || !x.ajeno || x.tipo !== 'gasto') return; x.ajeno = false; delete x.caja; if (categoria && D.categorias.some(c => c.id === categoria)) x.cat = categoria; }
+const adelanto = (w, f) => suma((w.pagos[f] || []).map(movPor).filter(x => x && x.ajeno));
+function noCobrar(w, f) { (w.sinCobro = w.sinCobro || {})[f] = true; (w.pagos[f] || []).map(movPor).filter(x => x && x.ajeno).forEach(x => { volverPropio(x); x.nota = w.nombre; }); }
+function saltarSemana(w, f) { [...(w.pagos[f] || []), w.cobros[f]].filter(Boolean).forEach(quitarMov); delete w.pagos[f]; delete w.cobros[f]; (w.saltos = w.saltos || {})[f] = true; }
+const devuelve = l => { const g = l.filter(x => !x.ajeno || x.caja), t = {}; g.forEach(x => t[x.mon] = (t[x.mon] || 0) + (x.tipo === 'ingreso' ? -x.monto : x.monto)); return Object.entries(t).map(([m, n]) => `${enMoneda(Math.abs(n), m)} ${n >= 0 ? (Math.abs(n) === 1 ? 'vuelve a' : 'vuelven a') : 'se restan de'} ${mon(m).nombre}`).join(' y '); };
+
+function pedirBorrar(v) {
+  const [tipo, id, k] = v.split('|');
+  if (tipo === 'mov') return borrarMovimiento(id);
+  if (tipo === 'fijo') {
+    const f = D.fijos.find(x => x.id === id), mes = m => MESES[+m.slice(5) - 1].toLowerCase();
+    return menuBorrar(`¿Borras ${f.nombre}?`, `Pago fijo · ${plata(f.monto)}`, [
+      {e: '📅', b: `Solo ${mes(k)}`, s: `Este mes no te aparece más. En ${mes(moverMes(k, 1))} vuelve.`, fn: () => conDeshacer(`${f.nombre} quitado de ${mes(k)}`, () => { (f.saltos = f.saltos || {})[k] = true; })},
+      {e: '🗑️', b: 'Para siempre', s: 'Se quita de tus pagos fijos. Lo que ya pagaste queda en el Historial.', fn: () => conDeshacer(`${f.nombre} borrado`, () => { D.fijos = D.fijos.filter(x => x.id !== id); })}]);
+  }
+  if (tipo === 'sem' || tipo === 'semcobro') {
+    const w = D.semanales.find(x => x.id === id), dia = fechaCorta(k), quien = conQuien(w, k), ops = [];
+    const pagos = (w.pagos[k] || []).map(movPor).filter(Boolean), deben = w.persona ? teDeben(hoy()).filter(x => x.accion === 'semcobrar' && x.v.startsWith(id + '|') && x.fecha <= hoy()).map(x => x.fecha) : [];
+    if (tipo === 'semcobro') {
+      ops.push({e: '🤝', b: `Solo el cobro a ${quien}`, s: pagos.length ? `${quien} ya no te debe esos ${plata(w.parte)}. El pago a ${w.nombre} queda, y todo pasa a ser gasto tuyo.` : `${quien} ya no te debe esos ${plata(w.parte)}. Cuando pagues a ${w.nombre} esa fecha, va todo de tu parte.`, fn: () => conDeshacer(`Cobro a ${quien} borrado`, () => noCobrar(w, k))});
+      if (deben.length > 1) ops.push({e: '🧹', b: `Los ${deben.length} cobros atrasados de ${quien}`, s: `Son ${plata(w.parte * deben.length)}. Ya no te los debe, y lo que pagaste queda como gasto tuyo.`, fn: () => conDeshacer(`${deben.length} cobros a ${quien} borrados`, () => deben.forEach(f => noCobrar(w, f)))});
+    }
+    ops.push({e: '🧾', b: `Todo lo del ${dia}`, s: `${w.persona ? `Se borran el pago a ${w.nombre} y la parte de ${w.persona}` : 'Esa semana no te aparece más'}.${pagos.length ? ` ${devuelve(pagos)}.` : ''}`, fn: () => conDeshacer(`${w.nombre} del ${dia} borrado`, () => saltarSemana(w, k))});
+    ops.push({e: '🗓️', b: `${w.nombre} para siempre`, s: `No te aparece más cada semana. Lo que ya pagaste queda en el Historial${w.persona && Object.keys(w.pagos).some(f => !semCobrado(w, f) && adelanto(w, f)) ? `, y lo que ${w.persona} no te pagó pasa a ser gasto tuyo` : ''}.`, fn: () => conDeshacer(`${w.nombre} borrado`, () => { Object.keys(w.pagos).forEach(f => { if (!semCobrado(w, f)) noCobrar(w, f); }); D.semanales = D.semanales.filter(x => x.id !== id); })});
+    return menuBorrar('¿Qué quieres borrar?', `${w.nombre} · ${dia}`, ops);
+  }
+  if (tipo === 'deuda') {
+    const d = D.deudas.find(x => x.id === id), resta = plata(d.monto - suma(d.pagos)), me = d.tipo === 'medeben';
+    return menuBorrar(`¿Borras lo de ${d.nombre}?`, `${me ? 'Me deben' : 'Debo'} · ${resta}`, [{e: '🗑️', b: me ? 'Sí, ya no me debe' : 'Sí, ya no debo', s: `Se quitan esos ${resta}. ${d.pagos.length ? 'Lo que ya se pagó queda en el Historial.' : 'Tu saldo no cambia.'}`, fn: () => conDeshacer(`Lo de ${d.nombre} borrado`, () => { D.deudas = D.deudas.filter(x => x.id !== id); })}]);
+  }
+  if (tipo === 'resumen') {
+    const l = delResumen(k, pagada).filter(q => q.c.tarjeta === id && !pagada(q));
+    return menuBorrar('¿Qué compra quieres borrar?', `${tarjeta(id).nombre} · resumen de ${nombreMes(k).toLowerCase()}`, l.map(q => ({e: '🛍️', b: q.c.desc, s: `${montoC(q.c, q.monto)} · ${detalleCuota(q)}${q.per ? ' · de ' + q.per : ''}`, fn: () => pedirBorrar(`compra|${q.c.id}|${q.k}`)})));
+  }
+  if (tipo === 'compra' || tipo === 'cuotacobro') {
+    const c = D.compras.find(x => x.id === id), q = cuotasDe(c).find(q => q.k === +k), ops = [], ya = Object.keys(c.pagos).length;
+    const sinPagar = q => q.per && pagada(q) && !cobrada(q);
+    const perdonar = q => { (c.sinCobro = c.sinCobro || {})[q.k] = true; volverPropio(pagada(q), c.cat); };
+    if (tipo === 'cuotacobro') ops.push({e: '🤝', b: `Solo este cobro a ${q.per}`, s: `${q.per} ya no te debe esta cuota de ${montoC(c, q.monto)}. ${pagada(q) ? `Como ya la pagaste, pasa a ser gasto tuyo: ${enMoneda(pagada(q).monto, pagada(q).mon)} se restan de ${mon(pagada(q).mon).nombre}.` : 'Pasa a ser tuya en el resumen.'}`, fn: () => conDeshacer(`Cobro a ${q.per} borrado`, () => perdonar(q))});
+    const perd = cuotasDe(c).filter(sinPagar), resta = suma(perd, q => pagada(q).monto);
+    ops.push({e: '🗑️', b: c.repite ? `${c.desc} para siempre` : 'La compra entera', s: `Se quita ${c.desc}${c.repite ? '' : ' con todas sus cuotas'}. ${ya ? 'Lo que ya pagaste queda en el Historial.' : 'Tu saldo no cambia.'}${perd.length ? ` Lo que ${c.persona} no te pagó (${plata(resta)}) pasa a ser gasto tuyo y se resta de tu saldo.` : ''}`, fn: () => conDeshacer(`${c.desc} borrado`, () => { perd.forEach(perdonar); D.compras = D.compras.filter(x => x.id !== id); })});
+    return menuBorrar(tipo === 'compra' ? `¿Borras ${c.desc}?` : '¿Qué quieres borrar?', `${tarjeta(c.tarjeta).nombre} · ${detalleCuota(q)}`, ops);
+  }
+}
+function borrarMovimiento(id) {
+  const x = movPor(id), que = {gasto: 'este gasto', ingreso: 'este ingreso', transfer: 'esta transferencia', ahorro: 'esta compra de dólares'}[x.tipo];
+  const nombre = x.nota || (x.tipo === 'transfer' ? `${mon(x.mon).nombre} → ${mon(x.destino).nombre}` : x.tipo === 'ahorro' ? 'Dólares' : cat(x.cat).nombre);
+  const plataTxt = x.tipo === 'transfer' ? `${enMoneda(x.monto, x.mon)} vuelven a ${mon(x.mon).nombre}.` : x.ajeno && !x.caja ? 'Es plata de otra persona, tu saldo no cambia.' : `${devuelve([x])}.`;
+  const f = D.fijos.find(f => Object.values(f.pagos).includes(id)), w = D.semanales.find(w => Object.values(w.pagos).flat().includes(id));
+  const otro = D.semanales.some(w => Object.values(w.cobros).includes(id)) || D.compras.some(c => [...Object.values(c.pagos), ...Object.values(c.cobros)].includes(id)) || D.deudas.some(d => d.pagos.some(p => p.mov === id));
+  const solo = extra => ({e: '🗑️', b: 'Sí, borrar', s: `${plataTxt}${extra}`, fn: () => conDeshacer('Borrado', () => quitarMov(id))}), ops = [];
+  if (f) {
+    const m = Object.keys(f.pagos).find(k => f.pagos[k] === id), mes = MESES[+m.slice(5) - 1].toLowerCase();
+    ops.push({...solo(` ${f.nombre} vuelve a quedar pendiente.`), b: 'Borrar el pago'}, {e: '📅', b: `Borrar y quitarlo de ${mes}`, s: `${plataTxt} ${f.nombre} no te aparece más ese mes.`, fn: () => conDeshacer('Borrado', () => { quitarMov(id); (f.saltos = f.saltos || {})[m] = true; })});
+  } else if (w) {
+    const k = Object.keys(w.pagos).find(k => w.pagos[k].includes(id)), l = w.pagos[k].map(movPor).filter(Boolean), cobro = movPor(w.cobros[k]);
+    ops.push({...solo(l.length > 1 ? '' : ' Vuelve a quedar pendiente.'), b: 'Solo este movimiento'}, {e: '🧾', b: `Todo lo del ${fechaCorta(k)}`, s: `Se borra ${w.nombre} de esa fecha${w.persona ? `, con la parte de ${w.persona}` : ''}. ${devuelve(cobro ? [...l, cobro] : l)}.`, fn: () => conDeshacer(`${w.nombre} del ${fechaCorta(k)} borrado`, () => saltarSemana(w, k))});
+  } else ops.push(solo(otro ? ' Vuelve a quedar pendiente.' : ''));
+  menuBorrar(`¿Borras ${que}?`, `${nombre} · ${enMoneda(x.monto, x.mon)} · ${fechaCorta(x.fecha)}`, ops);
+}
+
 /* ---------- hojas ---------- */
 let hoja = {};
 function abrir(titulo, html, acciones = {}) {
@@ -1219,9 +1321,9 @@ const num = s => Number(String(s).replace(/\D/g, '').slice(0, 12)) || 0;
 // formulario genérico
 function formulario(titulo, campos, alGuardar, alBorrar, boton = 'Guardar') {
   let confirmado = false;
-  abrir(titulo, `<form class="col">${campos}<button class="btn prin">${boton}</button>${alBorrar ? '<button type="button" class="g btn rosa" data-a="borrar">Borrar</button>' : ''}</form>`, {
+  abrir(titulo, `<form class="col">${campos}<button class="btn prin">${boton}</button>${alBorrar ? `<button type="button" class="g btn rosa bor" data-a="borrar">${ico('basura', 17)}Borrar</button>` : ''}</form>`, {
     enviar: f => alGuardar(Object.fromEntries(new FormData(f))),
-    borrar: b => { if (!confirmado) { confirmado = true; b.textContent = 'Toca otra vez para confirmar'; return; } alBorrar(); }
+    borrar: b => { if (typeof alBorrar === 'string') return pedirBorrar(alBorrar); if (!confirmado) { confirmado = true; b.textContent = 'Toca otra vez para confirmar'; return; } alBorrar(); }
   });
 }
 
@@ -1283,12 +1385,7 @@ function anotar(tipo, id) {
     },
     borrar: b => {
       if (!confirmado) { confirmado = true; b.textContent = ligado ? 'Se desmarcará el pago. Toca para confirmar' : 'Toca otra vez para confirmar'; return; }
-      D.movimientos = D.movimientos.filter(m => m.id !== id);
-      D.fijos.forEach(f => Object.keys(f.pagos).forEach(k => { if (f.pagos[k] === id) delete f.pagos[k]; }));
-      D.deudas.forEach(d => d.pagos = d.pagos.filter(p => p.mov !== id));
-      D.compras.forEach(c => [c.pagos, c.cobros].forEach(o => Object.keys(o).forEach(k => { if (o[k] === id) delete o[k]; })));
-      D.semanales.forEach(w => { Object.keys(w.cobros).forEach(k => { if (w.cobros[k] === id) delete w.cobros[k]; }); Object.keys(w.pagos).forEach(k => { w.pagos[k] = w.pagos[k].filter(m => m !== id); if (!w.pagos[k].length) delete w.pagos[k]; }); });
-      listo('Borrado');
+      conDeshacer('Borrado', () => quitarMov(id));
     }
   };
   dibujar();
@@ -1363,7 +1460,7 @@ function pagar(id) {
       const mid = uid();
       D.movimientos.push({id: mid, creado: Date.now(), tipo: 'gasto', monto: num(v.monto), mon: v.mon, cat: f.cat, nota: f.nombre, fecha: v.fecha});
       f.pagos[m] = mid; listo('Marcado como pagado');
-    }, null, 'Marcar como pagado');
+    }, `fijo|${id}|${m}`, 'Marcar como pagado');
 }
 
 function editarDeuda(id, tipo) {
@@ -1393,7 +1490,7 @@ function saldar(id) {
       const mid = uid();
       D.movimientos.push({id: mid, creado: Date.now(), tipo, monto: n, mon: v.mon, cat: v.cat, nota: d.nombre, fecha: hoy()});
       d.pagos.push({monto: n, mov: mid}); listo(n === resta ? 'Deuda saldada' : 'Registrado');
-    });
+    }, `deuda|${id}`);
 }
 
 function editarMonedero(id) {
@@ -1602,7 +1699,7 @@ function listaAvisos(ahora = Date.now()) {
     poner(`tarj|${t.id}|${m}|0`, f, a.hora, `💳 TARJETA · Hoy vence ${t.nombre}`, `${textoPD(debe)} por pagar`);
   }));
   if (a.fijos) D.fijos.forEach(x => meses.forEach(m => {
-    if (pagoDe(x, m)) return;
+    if (pagoDe(x, m) || saltado(x, m)) return;
     poner(`fijo|${x.id}|${m}`, `${m}-${pad(Math.min(x.dia, +finDeMes(m).slice(8)))}`, a.hora, `${momento(a.hora).join(' ')} · Hoy vence ${x.nombre}`, `${plata(x.monto)} · toca para marcarlo pagado`);
   }));
   if (a.deben) {
@@ -1617,7 +1714,7 @@ function listaAvisos(ahora = Date.now()) {
   }
   if (a.semanales) D.semanales.forEach(w => fechasSem(w, fin).forEach(f => {
     if (f <= f0 || semPagado(w, f)) return;
-    poner(`sem|${w.id}|${f}`, sumarDias(f, -1), a.hora, `🗓️ SEMANAL · Mañana: ${w.nombre}`, `${plata(w.monto)}${w.persona ? ` · ${w.persona} pone ${plata(w.parte)}` : ''}`);
+    poner(`sem|${w.id}|${f}`, sumarDias(f, -1), a.hora, `🗓️ SEMANAL · Mañana: ${w.nombre}`, `${plata(w.monto)}${conQuien(w, f) ? ` · ${w.persona} pone ${plata(w.parte)}` : ''}`);
   }));
   if (a.gastos) for (let i = 0; i <= 31; i++) { const f = sumarDias(f0, i); poner(`gasto|${f}`, f, '21:00', '🌙 CIERRE DEL DÍA · ¿Anotaste los gastos de hoy?', 'Toca para anotar'); }
   return r.sort((x, y) => x.cuando.localeCompare(y.cuando)).slice(0, 300);
@@ -1735,6 +1832,7 @@ const globales = {
   vercredito: () => { const c = creditoAuto(); ui.tab = 'tarjetas'; ui.vistaT = 'tarjeta'; ui.mesT = mesDe(vencCred(c, cuotaActual(c))); pintar(); $('#vista').scrollTop = 1e5; },
   mios: v => { ui.abiertaT = ui.abiertaT === v ? '' : v; pintar(); },
   dia: () => { ui.tab = 'dia'; cerrar(); pintar(); $('#vista').scrollTop = 0; }, diaves: v => diaToque(v),
+  borra: v => pedirBorrar(v), bop: v => { const o = menuB[+v]; cerrarMenu(); o.fn(); }, bno: () => cerrarMenu(), deshacer: () => deshacerBorrado(),
   guia: () => guiaIndice(),
   guiaayuda: v => { const i = GUIA.findIndex(g => g.id === v); i < 0 ? guiaIndice() : guiaTema(i); },
   sub: v => { ui.sub = v; pintar(); $('#vista').scrollTop = 0; },
@@ -1750,7 +1848,7 @@ const globales = {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a;
-  if (a === 'actualizar' || a === 'despues') return globales[a]();
+  if (a === 'actualizar' || a === 'despues' || a === 'deshacer' || b.closest('#menub')) return globales[a](b.dataset.v);
   if (a === 'cerrar') { if (hoja.cerrar) return hoja.cerrar(); cerrar(); if (!D.nombre) bienvenida(); return; }
   if (!$('#hoja').hidden && hoja[a]) return hoja[a](b);
   if (globales[a]) globales[a](b.dataset.v);
