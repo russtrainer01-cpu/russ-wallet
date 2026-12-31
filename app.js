@@ -121,7 +121,7 @@ function completar(d) {
   if (!Array.isArray(d.semanales)) d.semanales = [];
   if (!Array.isArray(d.creditos)) d.creditos = [];
   d.avisos = {...AVISOS_INI, ...(d.avisos || {})};
-  // guía de uso: qué temas ya vio (el aviso flotante sale hasta que los vea todos)
+  // guía de uso: qué temas ya vio
   d.guia = {vistos: [], ...(d.guia || {})};
   // apartado de dinero que se administra: solo para quien ya tenía el monedero de su emprendimiento original
   if (d.auto === undefined && d.monederos.some(w => w.id === 'trainer')) d.auto = {persona: '', semanal: 0, cuota: 0, gas: 0, movs: []};
@@ -531,20 +531,20 @@ function vAjustes() {
   if (ui.sub === 'gastos') return `${volver('Categorías de gastos')}<div class="g caja col">${lista('gasto')}</div><button class="g btn mini" data-a="nuevacat" data-v="gasto">+ Crear categoría de gasto</button>`;
   if (ui.sub === 'ingresos') return `${volver('Categorías de ingresos')}<div class="g caja col">${lista('ingreso')}</div><button class="g btn mini" data-a="nuevacat" data-v="ingreso">+ Crear categoría de ingreso</button>`;
   return `${titulo('Ajustes')}
-  <button class="g caja fila guiafila${guiaVista() ? '' : ' nueva'}" data-a="guia"><span class="emo" style="${tinte('#d81b72')}">${ico('libro', 19)}</span><span class="txt"><span><b>Cómo usar Russ Wallet</b>${guiaVista() ? '' : '<span class="nuevo">NUEVO</span>'}</span><span class="m">Una guía corta de cada pantalla</span></span>${flecha()}</button>
+  <button class="g caja fila guiafila" data-a="guia"><span class="emo" style="${tinte('#d81b72')}">${ico('libro', 19)}</span><span class="txt"><span><b>Cómo usar Russ Wallet</b></span><span class="m">Una guía corta de cada pantalla</span></span>${flecha()}</button>
   <button class="g caja perfil" data-a="nombre">${avatar(D.nombre)}<span class="txt"><b>${esc(D.nombre)}</b><span class="m">Tu nombre · tocar para cambiarlo</span></span>${flecha()}</button>
   ${cajaAvisos()}
   <h2 class="grupo">Mi plata</h2><div class="g caja col">${fila('sub', 'monederos', 'cartera', 'Monederos', cuantos(D.monederos.length, 'monedero', 'monederos'), '#1f9d63')}${fila('sub', 'tarjetas', 'tarjeta', 'Tarjetas', cuantos(D.tarjetas.length, 'tarjeta', 'tarjetas'), '#2f8fc0')}${fila('sub', 'gastos', 'etiqueta', 'Categorías de gastos', cuantos(cats('gasto').length, 'categoría', 'categorías'), '#d81b72')}${fila('sub', 'ingresos', 'moneda', 'Categorías de ingresos', cuantos(cats('ingreso').length, 'categoría', 'categorías'), '#c08a14')}</div>
   <h2 class="grupo" id="copia">Copia de seguridad</h2><div class="g caja col">${fila('exportar', '', 'descarga', 'Guardar una copia', D.respaldo ? 'Última copia: ' + fechaCorta(D.respaldo) : 'Todavía no hiciste ninguna')}${fila('importar', '', 'subir', 'Restaurar una copia', '')}</div>
   <div class="m nota">Tus datos viven solo en este celular. Guarda una copia cada tanto en Drive o envíatela.</div>
-  ${PRUEBA ? `<h2 class="grupo">Copia de prueba</h2><div class="g caja col">${fila('verbien', '', 'casa', 'Ver la bienvenida nueva', 'Si la terminas, reemplaza los datos de ejemplo')}${fila('demo', '', 'pasar', 'Volver a los datos de ejemplo', 'Borra lo que anotaste en esta prueba')}${fila('guiareset', '', 'brillo', 'Ver el aviso de la guía otra vez', 'Como si nunca la hubieras visto')}</div>` : ''}`;
+  ${PRUEBA ? `<h2 class="grupo">Copia de prueba</h2><div class="g caja col">${fila('verbien', '', 'casa', 'Ver la bienvenida nueva', 'Si la terminas, reemplaza los datos de ejemplo')}${fila('demo', '', 'pasar', 'Volver a los datos de ejemplo', 'Borra lo que anotaste en esta prueba')}</div>` : ''}`;
 }
 
 function pintar() {
   const v = {inicio: vInicio, dia: vDia, auto: vAuto, movs: vMovs, tarjetas: vTarjetas, metas: vMetas, pagos: vPagos, ajustes: vAjustes}[ui.tab];
   const caja = $('#vista'), arriba = caja.dataset.tab === ui.tab ? caja.scrollTop : 0;
   caja.innerHTML = (PRUEBA ? '<div class="prueba">Copia de prueba con datos de ejemplo · tu app de siempre no cambia</div>' : '') + v(); caja.dataset.tab = ui.tab; caja.classList.toggle('midia', ui.tab === 'dia'); caja.scrollTop = arriba;
-  $('#acc').innerHTML = (ui.tab === 'inicio' && !guiaVista() && $('#guiaf').hidden ? `<button class="guiab" data-a="guiaempezar" aria-label="Aprende a usar la app"><span>Aprende a usarla</span><i>${ico('brillo', 24)}</i></button>` : '') + (ui.tab === 'inicio' || ui.tab === 'movs' ? `<button class="menos" data-a="nuevo" data-v="gasto" aria-label="Anotar gasto">${ico('menos', 32)}</button>${D.monederos.length > 1 ? `<button class="pasar" data-a="nuevo" data-v="transfer" aria-label="Pasar entre monederos">${ico('pasar', 19)}<span>Pasar</span></button>` : ''}<button class="mas" data-a="nuevo" data-v="ingreso" aria-label="Anotar ingreso">${ico('mas', 32)}</button>` : '');
+  $('#acc').innerHTML = (ui.tab === 'inicio' || ui.tab === 'movs' ? `<button class="menos" data-a="nuevo" data-v="gasto" aria-label="Anotar gasto">${ico('menos', 32)}</button>${D.monederos.length > 1 ? `<button class="pasar" data-a="nuevo" data-v="transfer" aria-label="Pasar entre monederos">${ico('pasar', 19)}<span>Pasar</span></button>` : ''}<button class="mas" data-a="nuevo" data-v="ingreso" aria-label="Anotar ingreso">${ico('mas', 32)}</button>` : '');
   $('#nav').innerHTML = [['inicio', 'casa', 'Inicio'], ['movs', 'lista', 'Historial'], ['tarjetas', 'tarjeta', 'Tarjetas'], ['metas', 'cerdito', 'Metas'], ['pagos', 'calendario', 'Pagos'], ['ajustes', 'ajustes', 'Ajustes']].map(([k, i, n]) => `<button class="${ui.tab === k || ((ui.tab === 'auto' || ui.tab === 'dia') && k === 'inicio') ? 'sel' : ''}" data-a="tab" data-v="${k}">${ico(i, 22)}<span>${n}</span></button>`).join('');
 }
 
@@ -1073,7 +1073,6 @@ function bienvenida(previa) {
     D.monederos = (mons.length ? mons : [st.mons[0]]).map((w, i) => ({id: i ? uid() : 'personal', nombre: w.nombre.trim() || 'Personal', img: w.img, inicial: 0}));
     D.tarjetas = conTarjetas ? elegidas().map(t => ({id: uid(), nombre: t.nombre, color: t.color})) : [];
     listo('¡Listo!');
-    flotante();
   };
   abrir('Te doy la bienvenida', '<div class="bcuerpo"></div>', {
     bsig: () => {
@@ -1163,7 +1162,6 @@ const GUIA = [
     tip: 'Restaurar reemplaza todo lo que hay en ese celular.', ir: 'Ir a la copia'}
 ];
 const vistos = () => { if (!D.guia || !Array.isArray(D.guia.vistos)) D.guia = {vistos: []}; return D.guia.vistos; };
-const guiaVista = () => GUIA.every(g => vistos().includes(g.id));
 function marcarTema(id) {
   if (vistos().includes(id)) return;
   vistos().push(id); guardar(true);
@@ -1203,18 +1201,6 @@ function guiaTema(i) {
   <button class="gtodos" data-a="guiaindice">Ver todos los temas</button>`, guiaAcc);
   $('#hoja').classList.add('guia');
 }
-// aviso flotante al abrir la app, hasta que vea la guía entera
-function flotante() {
-  if (guiaVista() || bloqueado || !D.nombre) return;
-  $('#guiaf').innerHTML = `<div class="gcard" role="dialog" aria-label="Aprendamos a usar la app"><button class="gx" data-a="guiaahora" aria-label="Cerrar">${ico('x', 18)}</button>
-    <span class="gchispa">${ico('brillo', 34)}</span>
-    <h2>¡Aprendamos a usarla!</h2><p>En 1 minuto te muestro cómo anotar gastos, tarjetas y pagos.</p>
-    <button class="gver" data-a="guiaempezar">${ico('play', 18)}Ver cómo funciona</button>
-    <button class="gno" data-a="guiaahora">Ahora no</button></div>`;
-  $('#guiaf').hidden = false; pintar();
-}
-function cerrarFlotante() { $('#guiaf').hidden = true; $('#guiaf').innerHTML = ''; pintar(); }
-
 /* ---------- hojas ---------- */
 let hoja = {};
 function abrir(titulo, html, acciones = {}) {
@@ -1751,9 +1737,6 @@ const globales = {
   dia: () => { ui.tab = 'dia'; cerrar(); pintar(); $('#vista').scrollTop = 0; }, diaves: v => diaToque(v),
   guia: () => guiaIndice(),
   guiaayuda: v => { const i = GUIA.findIndex(g => g.id === v); i < 0 ? guiaIndice() : guiaTema(i); },
-  guiaempezar: () => { cerrarFlotante(); guiaTema(0); },
-  guiaahora: () => cerrarFlotante(),
-  guiareset: () => { D.guia = {vistos: []}; guardar(true); globales.tab('inicio'); flotante(); },
   sub: v => { ui.sub = v; pintar(); $('#vista').scrollTop = 0; },
   ira: v => { const e = document.getElementById(v); if (e) e.scrollIntoView({behavior: 'smooth', block: 'start'}); },
   verbien: () => bienvenida(true),
@@ -1767,7 +1750,7 @@ const globales = {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a;
-  if (a === 'actualizar' || a === 'despues' || (b.closest('#guiaf') && globales[a])) return globales[a]();
+  if (a === 'actualizar' || a === 'despues') return globales[a]();
   if (a === 'cerrar') { if (hoja.cerrar) return hoja.cerrar(); cerrar(); if (!D.nombre) bienvenida(); return; }
   if (!$('#hoja').hidden && hoja[a]) return hoja[a](b);
   if (globales[a]) globales[a](b.dataset.v);
@@ -1796,7 +1779,6 @@ if (primeraVez) bienvenida();
 else {
   const ir = /[?&]ir=([a-z]+)(?:&v=([^&#]*))?/.exec(location.search);
   if (ir) { try { history.replaceState(null, '', location.pathname); } catch (e) {} try { abrirDesdeAviso(ir[1], decodeURIComponent(ir[2] || '')); } catch (e) {} }
-  else flotante();
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 /* ---------- nuevas versiones ---------- */
