@@ -188,7 +188,7 @@ async function pintar(D,d){
   // mapa vivo: OpenLayers con teselas de OpenFreeMap. Solo se pide la zona que se mira; paradas y rutas no salen del celular
   const poli=s=>{const o=[];let i=0,a=0,b=0;const n=()=>{let r=0,h=0,c;do{c=s.charCodeAt(i++)-63;r|=(c&31)<<h;h+=5}while(c>31);return r&1?~(r>>1):r>>1};while(i<s.length){a+=n();b+=n();o.push([b/1e5,a/1e5])}return o};
   const suave=window.matchMedia&&!matchMedia('(prefers-reduced-motion:reduce)').matches;let pedido=0;
-  const abreMapa=()=>{if(vivo)return vivo.m.updateSize();if(pedido)return;pedido=1;const s=el('script');s.src='mapa/ol.js';s.onload=()=>arranca().catch(()=>{});s.onerror=()=>{pedido=0;s.remove()};document.head.append(s)};
+  const abreMapa=()=>{if(vivo)return vivo.m.updateSize();if(pedido)return;pedido=1;const s=el('script');s.src='mapa/ol.js?e648340a';s.onload=()=>arranca().catch(()=>document.querySelector('.mv')?.remove());s.onerror=()=>{pedido=0;s.remove()};document.head.append(s)};
   const arranca=async()=>{
     const O=window.OL,tj=await fetch('https://tiles.openfreemap.org/planet').then(r=>r.json()).catch(e=>{pedido=0;throw e}),LL=M.paradas.map(p=>O.fromLonLat(p.ll));
     // estilo: los colores del dibujo. z = zoom redondeado a cuartos
