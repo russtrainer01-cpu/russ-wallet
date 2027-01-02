@@ -6,3 +6,5 @@ f5.jpg: foto de Fernando de Gorocica, Wikimedia Commons, CC BY-SA 4.0, recortada
 mapa.jpg: dibujado con datos de OpenStreetMap y sus colaboradores, https://www.openstreetmap.org/copyright
 letra.woff2: Caveat, SIL Open Font License 1.1.
 Licencias: https://creativecommons.org/licenses/by-sa/4.0/ y https://creativecommons.org/licenses/by-sa/3.0/
+
+Mapa: MapLibre GL JS 5.24.2, licencia BSD-3-Clause (mapa/LICENCIA.txt). Teselas de OpenFreeMap, (c) OpenMapTiles, datos de OpenStreetMap. Rutas trazadas con OSRM sobre datos de OpenStreetMap.
