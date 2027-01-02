@@ -1,0 +1,8 @@
+f1.jpg: dibujo propio.
+f2.jpg: foto de Gedankenstuecke, Wikimedia Commons, CC BY-SA 4.0, recortada.
+f3.jpg: foto de Martin St-Amant, Wikipedia, CC BY-SA 3.0, recortada.
+f4.jpg: foto de Stefan.straub, Wikimedia Commons, CC BY-SA 4.0, recortada.
+f5.jpg: foto de Fernando de Gorocica, Wikimedia Commons, CC BY-SA 4.0, recortada.
+mapa.jpg: dibujado con datos de OpenStreetMap y sus colaboradores, https://www.openstreetmap.org/copyright
+letra.woff2: Caveat, SIL Open Font License 1.1.
+Licencias: https://creativecommons.org/licenses/by-sa/4.0/ y https://creativecommons.org/licenses/by-sa/3.0/
