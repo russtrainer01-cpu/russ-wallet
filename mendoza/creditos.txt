@@ -1,0 +1,22 @@
+Fotos de Wikimedia Commons, recortadas y achicadas.
+
+plaza.jpg: Plaza Independencia, de Cornelius Kibelka, CC BY-SA 2.0. https://commons.wikimedia.org/wiki/File:Plaza_Independencia_(4775328779).jpg
+puente.jpg: Puente del Inca, de Mauricio V. Genta, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Puente_del_Inca_(Mendoza)_2022-11_(08).jpg
+potrerillos.jpg: Dique Potrerillos, de Lappo2025, CC BY 4.0. https://commons.wikimedia.org/wiki/File:Vista_Potrerillo_Mendoza_Argentina.jpg
+uspallata.jpg: montañas en Uspallata, de Leandro Kibisz, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Mendoza_-_Monta%C3%B1as_en_Uspallata.JPG
+aconcagua.jpg: laguna de Horcones y Aconcagua, de Daniel P. Gauer, CC BY 2.0. https://commons.wikimedia.org/wiki/File:Laguna_de_Horcones_y_Aconcagua_(20878146773).jpg
+cuevas.jpg: Las Cuevas, de Nelson Pérez, CC BY-SA 3.0. https://commons.wikimedia.org/wiki/File:Las_Cuevas,_Mendoza,_Argentina_-_panoramio_(9).jpg
+cristo.jpg: Cristo Redentor, de Antonio Gritta, CC BY-SA 3.0. https://commons.wikimedia.org/wiki/File:Cristo_Redentor_-_panoramio_-_Antonio_Gritta.jpg
+cacheuta.jpg: Termas Cacheuta, de Elvis Boaventura, CC BY 3.0. https://commons.wikimedia.org/wiki/File:Termas_Cacheuta_-_panoramio.jpg
+parque.jpg: Termas Cacheuta 2023, de Karen Arévalo Calle, CC0. https://commons.wikimedia.org/wiki/File:Termas_cacheuta_argentina_2023.jpg
+vina.jpg: viñedo en Mendoza, de David (Flickr), CC BY 2.0. https://commons.wikimedia.org/wiki/File:Vineyard_in_Mendoza,_Argentina.jpg
+olivos.jpg: olivos y viñedos en Maipú, de MendozaGuide, CC BY 4.0. https://commons.wikimedia.org/wiki/File:Bicycle_among_olive_trees_and_vineyards,_Maipu,_Mendoza.jpg
+gloria.jpg: Cerro de la Gloria, de ElGuruCesar, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Cerro_de_la_Gloria,_Mendoza_2019.jpg
+villavicencio.jpg: Gran Hotel Villavicencio, de Leandro Kibisz, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Gran_Hotel_Villavicencio_1.JPG
+lago.jpg: lago del Parque General San Martín, de Bernard Gagnon, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:General_San_Mart%C3%ADn_Park,_Mendoza_01.jpg
+
+Licencias: https://creativecommons.org/licenses/ y https://creativecommons.org/publicdomain/zero/1.0/
+Las fotos recortadas conservan la licencia de la original.
+corcho.jpg: dibujo propio. Dibujo de la cabecera e icono: propios.
+letra.woff2: Caveat, licencia SIL OFL 1.1.
+Mapa: OpenFreeMap, OpenMapTiles y datos de OpenStreetMap. Rutas calculadas con OSRM. OpenLayers: ver mapa/LICENCIAS.txt
