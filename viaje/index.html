@@ -44,6 +44,7 @@ body.co{background:#D6AD7B url(corcho.jpg) 0 0/340px}
 .po img{display:block;width:100%;aspect-ratio:1.5;object-fit:cover}.po .d,.po .q{display:block;padding:0 3px}.po .d{font-size:24px;color:var(--c);margin-top:8px}.po .q{font-size:20px;margin-top:2px}
 .pr{position:absolute;right:-5px;top:16px;background:#FFE88A;padding:5px 9px;font-size:21px;transform:rotate(4deg);box-shadow:2px 4px 7px rgba(60,35,10,.35);z-index:1}
 .dm{display:block;margin:8px -2px 0;background:#E6F1F4;font-size:14.5px;line-height:1.25;padding:6px 8px;color:#33414C}
+.ee{background:#FFF0AE}.ops{display:grid;grid-template-columns:1fr 1fr;gap:10px}.op{display:flex;flex-direction:column;gap:5px;border:2px solid var(--c);border-radius:14px;padding:12px 10px;font-size:15.5px}.op>b{display:block;min-height:66px;line-height:1.3}.op .nu{display:flex;width:28px;height:28px;margin-bottom:5px}.op .bt{margin-top:auto;padding-top:6px}.op .bt a{flex-basis:100%;padding:8px 6px;font-size:15px}.gp small{font-size:11.5px;font-weight:500;color:#55515C}
 .hy{outline:4px solid #FFE88A}
 .nt{position:relative;background:#FFC9D9;text-align:center;padding:26px 8px 20px;transform:rotate(2deg);box-shadow:3px 7px 14px rgba(60,35,10,.38);align-self:center;color:#2B2A33}
 .nt span{display:block;font-size:22px}.nt span:nth-of-type(2){font-size:38px}.nt span:nth-of-type(1),.nt span:nth-of-type(4){color:#75404F}
@@ -128,7 +129,7 @@ async function pintar(D,d){
   // corcho
   const giro=[-1.8,1.5,1.3,-1.6,-1.4];
   $('tab').replaceChildren(...D.dias.map((x,i)=>{const b=col(el('button','po'+(+fecha(x.f)==+hoy()?' hy':'')),x.c);b.style.setProperty('--r',giro[i%5]+'deg');
-    b.append(el('i','pin'),im(x.foto,''),mano('span','pr',x.precio),mano('span','d',nd(x)),mano('span','q',x.t));if(x.duerme)b.append(el('span','dm','Duermen en '+x.duerme));b.onclick=()=>abreDia(i);return b}),
+    b.append(el('i','pin'),im(x.foto,''),mano('span','pr',x.precio),mano('span','d',nd(x)),mano('span','q',x.t));if(x.el)b.append(el('span','dm ee',x.el));if(x.duerme)b.append(el('span','dm','Duermen en '+x.duerme));b.onclick=()=>abreDia(i);return b}),
     (()=>{const n=el('div','nt');n.append(el('i','pin'),...D.total.map(t=>mano('span','',t)));return n})());
   $('cr').replaceChildren(...D.creditos.map(c=>Array.isArray(c)?lk('',c[0],c[1]):c));
   // un día abierto
@@ -138,7 +139,7 @@ async function pintar(D,d){
   const verDia=i=>{const x=D.dias[i],f=[],c=col(el('div'),x.c),bar=el('div','sg'),v=el('button','vo','‹ Corcho');v.onclick=()=>{history.replaceState({v:'corcho'},'');ir('corcho')};bar.append(v);
     const g=el('div','gr');g.append(el('i','pin'),im(x.foto,x.t),el('small','',x.cred),mano('div','d',nd(x)),mano('h2','',x.t));
     const ho=pa('','Horarios',...horas(x.h));if(x.se)ho.append(el('p','me',x.se));const b=el('div','bt');b.append(lk('','Ver la ruta en Google Maps',x.ruta));ho.append(b);f.push(ho);
-    if(x.op){const o=pa('','Otra opción',el('p','',x.op.s),...horas(x.op.h),el('p','me',x.op.no)),q=el('div','bt');q.append(lk('b2','Ver en Google Maps',x.op.u));o.append(q);f.push(o)}
+    if(x.ops){const o=el('div','ops');o.append(...x.ops.map(z=>{const c=el('div','op'),q=el('b');q.append(el('span','nu',z.n),z.t);c.append(q,...z.d.map(y=>el('span','',y)));const m=lk('b2','Google Maps',z.u),b=el('div','bt');m.setAttribute('aria-label','Ver en Google Maps: '+z.t);b.append(m);c.append(b);return c}));f.push(pa('','Elijan un sendero',o,el('p','me',x.opn)))}
     const t=el('table'),fila=(a,c)=>{const r=el('tr',c);a.forEach((z,k)=>r.append(el(c=='th'?'th':'td','',z)));t.append(r)};fila(['','Cada uno','Los dos'],'th');x.g.forEach(([n,m,a,b])=>fila([n,pl(m,a),pl(m,b)]));
     [['$','Total en pesos'],['U','Hostal en dólares']].forEach(([m,n])=>{const z=x.g.filter(q=>q[1]==m);if(z.length)fila([n,pl(m,z.reduce((a,q)=>a+q[2],0)),pl(m,z.reduce((a,q)=>a+q[3],0))],'tt')});f.push(pa('am','Gastos',t,el('p','me',D.vistos)));
     if(x.du){const u=x.du,l=el('dl'),q=el('div','bt');u.d.forEach(([a,b])=>l.append(el('dt','',a),el('dd','',b)));q.append(lk('','Cómo llegar',u.ir),lk('b2','Página del hostal',u.web));f.push(pa('ce','Dónde duermen',el('b','',u.n),el('p','me',u.dir),l,el('p','me',u.no),q))}
@@ -158,8 +159,8 @@ async function pintar(D,d){
     M.grupos.forEach(z=>g.append(sv('circle',{cx:z.p[0],cy:z.p[1],r:12,fill:'#2B2A33',stroke:'#fff','stroke-width':6})));
     M.nom.forEach(([t,x,y,c])=>{const e=sv('text',{x,y,'text-anchor':c=='agua'?'middle':c=='der'?'start':'end','dominant-baseline':'middle','font-size':c=='agua'?30:36,'font-weight':c=='agua'?500:700,fill:c=='agua'?'#2F6A80':'#2B2A33',stroke:c=='agua'?'none':'#FFFDF8','stroke-width':8,'paint-order':'stroke'});if(c=='agua')e.setAttribute('font-style','italic');e.textContent=t;g.append(e)});
     const o=lk('os','© OpenStreetMap','https://www.openstreetmap.org/copyright'),img=im('mapa.jpg','Mapa de la zona del viaje');img.width=M.W;img.height=M.H;
-    $('ma').replaceChildren(img,g,...gs.map(z=>{const c=el('div','gp');c.style.left=z.x/M.W*100+'%';c.style.top=z.y/M.H*100+'%';c.append(...z.n.map(k=>{const p=M.paradas[k],b=col(el('button'),D.dias[p.d].c);b.append(el('span','nu',k+1),p.t);b.setAttribute('aria-pressed',k==fp);b.onclick=()=>{fp=k;pm()};return b}));return c}),o);
-    const p=M.paradas[fp],x=D.dias[p.d],a=el('div','fa'),t=el('div'),b=el('b'),h=el('div','bt'),v=el('button','b2','Ver el día');col($('fi'),x.c);b.append(el('span','nu',fp+1),p.t);t.append(b,el('p','',nd(x)+'. '+p.s+'.'));a.append(im(x.foto,''),t);
+    $('ma').replaceChildren(img,g,...gs.map(z=>{const c=el('div','gp');c.style.left=z.x/M.W*100+'%';c.style.top=z.y/M.H*100+'%';c.append(...z.n.map(k=>{const p=M.paradas[k],b=col(el('button'),D.dias[p.d].c);b.append(el('span','nu',p.n||k+1),p.t);if(p.e)b.append(el('small','','a elegir'));b.setAttribute('aria-pressed',k==fp);b.onclick=()=>{fp=k;pm()};return b}));return c}),o);
+    const p=M.paradas[fp],x=D.dias[p.d],a=el('div','fa'),t=el('div'),b=el('b'),h=el('div','bt'),v=el('button','b2','Ver el día');col($('fi'),x.c);b.append(el('span','nu',p.n||fp+1),p.t);t.append(b,el('p','',nd(x)+'. '+p.s+'.'));a.append(im(x.foto,''),t);
     v.onclick=()=>abreDia(p.d);h.append(lk('','Abrir en Google Maps',p.u),fd<0?v:lk('b2','Ruta del día',x.ruta));$('fi').replaceChildren(a,h)};pm();
   $('vue').replaceChildren(...D.vuelos.map(caja),caja(D.hotel));
   let V=leer('valija',null)||{m:{},mas:[],no:[]};
